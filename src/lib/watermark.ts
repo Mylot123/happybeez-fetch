@@ -126,7 +126,7 @@ async function renderWatermarked(
   const safeLeft = Math.round((width - safe) / 2);
   const safeTop = Math.round((height - safe) / 2);
 
-  const wmTargetW = Math.max(160, Math.round(safe * 0.36));
+  const wmTargetW = Math.max(120, Math.round(safe * 0.22));
   const wmRatio = logo.naturalHeight / logo.naturalWidth;
   const wmW = wmTargetW;
   const wmH = Math.round(wmW * wmRatio);
