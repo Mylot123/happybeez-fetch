@@ -384,8 +384,8 @@ export const analyzeDomain = createServerFn({ method: "POST" })
 
 
     try {
-      if (data.skip_semrush) {
-        throw new Error("Externe SEO-databron overgeslagen — plan opgesteld met AI + DataForSEO.");
+      if (true) {
+        throw new Error("Semrush uitgeschakeld.");
       }
 
       const ranks = rowsToObjects(
@@ -553,7 +553,7 @@ export const researchKeyword = createServerFn({ method: "POST" })
     let soft_error: string | null = null;
 
     try {
-      if (data.skip_semrush) throw new Error("Externe SEO-databron overgeslagen.");
+      if (true) throw new Error("Semrush uitgeschakeld.");
 
       const related = rowsToObjects(
         await callSemrush(
@@ -638,7 +638,7 @@ export const trackKeyword = createServerFn({ method: "POST" })
     let soft_error: string | null = null;
 
     try {
-      if (data.skip_semrush) throw new Error("Externe SEO-databron overgeslagen.");
+      if (true) throw new Error("Semrush uitgeschakeld.");
 
       // Metrics for the keyword
       const metricsRows = rowsToObjects(
