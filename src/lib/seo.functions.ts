@@ -595,6 +595,24 @@ export const researchKeyword = createServerFn({ method: "POST" })
       all = await aiKeywordIdeas(data.seed, data.database);
     }
 
+    // AI-ideeën aanvullen met echte zoekvolumes uit DataForSEO.
+    try {
+      const dfs = await import("./dataforseo-metrics.server");
+      if (dfs.dfsAuthHeader() && all.length) {
+        const { location_code, language_code } = dfs.dbToLocation(data.database);
+        const m = await dfs.fetchKeywordMetrics(all.map((a) => a.keyword), location_code, language_code);
+        all = all.map((a) => {
+          const x = m.get(a.keyword.trim().toLowerCase());
+          return x
+            ? { ...a, search_volume: x.search_volume ?? a.search_volume, cpc: x.cpc ?? a.cpc, competition: x.competition ?? a.competition }
+            : a;
+        });
+        soft_error = null;
+      }
+    } catch (e) {
+      console.error("volumes research mislukt", e);
+    }
+
     const { supabase, userId } = context;
     // Cache (best effort)
     if (all.length) {
@@ -1187,6 +1205,21 @@ export const trackKeywordScrape = createServerFn({ method: "POST" })
       await supabase.from("seo_keywords").insert(payload);
     }
 
+    // Zoekvolume / CPC / intentie direct meenemen via DataForSEO.
+    let vol: { search_volume: number | null; cpc: number | null } = { search_volume: null, cpc: null };
+    try {
+      const dfs = await import("./dataforseo-metrics.server");
+      if (dfs.dfsAuthHeader()) {
+        const { location_code, language_code } = dfs.dbToLocation(data.database);
+        const m = await dfs.fetchKeywordMetrics([data.keyword], location_code, language_code);
+        await dfs.writeKeywordMetrics(supabase, m, domain, data.database);
+        const hitM = m.get(data.keyword.trim().toLowerCase());
+        if (hitM) vol = { search_volume: hitM.search_volume, cpc: hitM.cpc };
+      }
+    } catch (e) {
+      console.error("volume ophalen mislukt", e);
+    }
+
     await supabase.from("seo_keyword_history").insert({
       user_id: userId,
       keyword: data.keyword,
@@ -1194,6 +1227,8 @@ export const trackKeywordScrape = createServerFn({ method: "POST" })
       database_code: data.database,
       rank: position,
       position_url: url,
+      search_volume: vol.search_volume,
+      cpc: vol.cpc,
     });
 
     return { ...payload, engine, serp: top, soft_error: null as string | null };
@@ -1305,11 +1340,27 @@ export const discoverRankedKeywords = createServerFn({ method: "POST" })
       );
     }
 
+    // Zoekvolume / CPC / concurrentie per keyword via DataForSEO.
+    let volMap = new Map<string, { search_volume: number | null; cpc: number | null; competition: number | null }>();
+    try {
+      const dfs = await import("./dataforseo-metrics.server");
+      if (dfs.dfsAuthHeader() && rows.length) {
+        const { location_code, language_code } = dfs.dbToLocation(data.database);
+        volMap = await dfs.fetchKeywordMetrics(rows.map((r) => r.keyword), location_code, language_code);
+      }
+    } catch (e) {
+      console.error("volumes ranglijst mislukt", e);
+    }
+    const rowsWithVol = rows.map((r) => {
+      const m = volMap.get(r.keyword.toLowerCase());
+      return { ...r, search_volume: m?.search_volume ?? null, cpc: m?.cpc ?? null, competition: m?.competition ?? null };
+    });
+
     const found = rows.filter((r) => r.rank !== null).length;
     return {
       domain,
       database: data.database,
-      rows,
+      rows: rowsWithVol,
       from_cache: false,
       soft_error: null as string | null,
       checked_at: new Date().toISOString(),

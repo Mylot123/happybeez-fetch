@@ -61,102 +61,6 @@ async function dfsPost<TResult>(path: string, body: unknown[]): Promise<TResult[
 
 
 // ─────────────────────────────────────────────────────────────
-// Zoekvolume / CPC / concurrentie / intentie ophalen.
-// keyword_overview geeft velden op hoofdniveau (item.keyword, item.keyword_info).
-// Woorden die Labs niet kent, halen we op via Google Ads search_volume.
-// ─────────────────────────────────────────────────────────────
-type KwMetrics = { search_volume: number | null; cpc: number | null; competition: number | null; intent: string | null };
-
-type DfsOverviewItem = {
-  keyword?: string;
-  keyword_info?: { search_volume?: number | null; cpc?: number | null; competition?: number | null };
-  search_intent_info?: { main_intent?: string | null };
-  keyword_data?: {
-    keyword?: string;
-    keyword_info?: { search_volume?: number | null; cpc?: number | null; competition?: number | null };
-    search_intent_info?: { main_intent?: string | null };
-  };
-};
-
-async function fetchKeywordMetrics(
-  keywords: string[],
-  location_code: number,
-  language_code: string,
-): Promise<Map<string, KwMetrics>> {
-  const out = new Map<string, KwMetrics>();
-  const list = Array.from(new Set(keywords.map((k) => k.trim().toLowerCase()).filter(Boolean)));
-  for (let i = 0; i < list.length; i += 700) {
-    const batch = list.slice(i, i + 700);
-    try {
-      const res = await dfsPost<{ items?: DfsOverviewItem[] }>(
-        "/dataforseo_labs/google/keyword_overview/live",
-        [{ keywords: batch, location_code, language_code, include_serp_info: false }],
-      );
-      for (const it of res.flatMap((r) => r.items ?? [])) {
-        const src = it.keyword_info ? it : (it.keyword_data ?? {});
-        const kw = (src.keyword ?? it.keyword)?.toLowerCase().trim();
-        if (!kw) continue;
-        out.set(kw, {
-          search_volume: src.keyword_info?.search_volume ?? null,
-          cpc: src.keyword_info?.cpc ?? null,
-          competition: src.keyword_info?.competition ?? null,
-          intent: src.search_intent_info?.main_intent ?? null,
-        });
-      }
-    } catch (e) {
-      console.error("keyword_overview mislukt", e);
-    }
-  }
-  // Reserve: Google Ads zoekvolume voor woorden zonder volume.
-  const missing = list.filter((k) => out.get(k)?.search_volume == null && /^[\p{L}\p{N} ]{2,80}$/u.test(k));
-  for (let i = 0; i < missing.length; i += 1000) {
-    const batch = missing.slice(i, i + 1000);
-    try {
-      const res = await dfsPost<{ keyword?: string; search_volume?: number | null; cpc?: number | null; competition_index?: number | null }>(
-        "/keywords_data/google_ads/search_volume/live",
-        [{ keywords: batch, location_code, language_code }],
-      );
-      for (const r of res) {
-        const kw = r.keyword?.toLowerCase().trim();
-        if (!kw) continue;
-        const prev = out.get(kw);
-        out.set(kw, {
-          search_volume: r.search_volume ?? prev?.search_volume ?? null,
-          cpc: prev?.cpc ?? r.cpc ?? null,
-          competition: prev?.competition ?? (r.competition_index != null ? r.competition_index / 100 : null),
-          intent: prev?.intent ?? null,
-        });
-      }
-    } catch (e) {
-      console.error("google_ads search_volume mislukt", e);
-    }
-  }
-  return out;
-}
-
-async function writeKeywordMetrics(
-  supabase: { from: (t: "seo_keywords") => any },
-  metrics: Map<string, KwMetrics>,
-  domain: string,
-  database: string,
-): Promise<number> {
-  let n = 0;
-  for (const [kw, m] of metrics) {
-    if (m.search_volume == null && m.cpc == null && m.intent == null) continue;
-    const { data, error } = await supabase
-      .from("seo_keywords")
-      .update({ search_volume: m.search_volume, cpc: m.cpc, competition: m.competition, intent: m.intent })
-      .eq("keyword", kw)
-      .eq("domain", domain)
-      .eq("database_code", database)
-      .select("id");
-    if (!error) n += (data ?? []).length;
-    else console.error("update seo_keywords mislukt", error);
-  }
-  return n;
-}
-
-// ─────────────────────────────────────────────────────────────
 // SERP live: haal top 100 op voor een keyword, extract rank voor
 // je eigen domein + elke competitor die je bijhoudt.
 // ─────────────────────────────────────────────────────────────
@@ -373,6 +277,7 @@ export const refreshDfsRankings = createServerFn({ method: "POST" })
     // zodat de rankings-tabel nooit lege volumes toont.
     let volumesFilled = 0;
     try {
+      const { fetchKeywordMetrics, writeKeywordMetrics } = await import("./dataforseo-metrics.server");
       const m = await fetchKeywordMetrics(keywords, location_code, language_code);
       volumesFilled = await writeKeywordMetrics(context.supabase, m, own, data.database);
     } catch {
@@ -552,6 +457,7 @@ export const bulkAddSeoKeywords = createServerFn({ method: "POST" })
       if (dfsAuthHeader()) {
         try {
           const { location_code, language_code } = dbToLocation(data.database);
+          const { fetchKeywordMetrics, writeKeywordMetrics } = await import("./dataforseo-metrics.server");
           const m = await fetchKeywordMetrics(rows.map((r) => r.keyword), location_code, language_code);
           await writeKeywordMetrics(context.supabase, m, domain, data.database);
         } catch (e) {
@@ -590,6 +496,7 @@ export const enrichSeoKeywords = createServerFn({ method: "POST" })
     }
     if (!keywords.length) return { enriched: 0, soft_error: "Geen keywords om te verrijken." };
 
+    const { fetchKeywordMetrics, writeKeywordMetrics } = await import("./dataforseo-metrics.server");
     const metrics = await fetchKeywordMetrics(keywords, location_code, language_code);
     const enriched = await writeKeywordMetrics(context.supabase, metrics, domain, data.database);
     if (!enriched) {
