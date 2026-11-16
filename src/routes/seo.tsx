@@ -29,6 +29,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { useAuth } from "@/lib/auth";
 import { SeoBlogConcept, SeoIntentChecker, SeoProductChecker } from "@/components/SeoPageTools";
+import { SeoBacklinks } from "@/components/SeoBacklinks";
 import { analyzeDomain, auditPage, discoverRankedKeywords, researchKeyword, trackKeywordScrape } from "@/lib/seo.functions";
 import {
   addSeoCompetitor,
@@ -81,6 +82,10 @@ export const Route = createFileRoute("/seo")({
     meta: [
       { title: "SEO & Ranking — Happybeez" },
       { name: "description", content: "Volg SEO-keywords, ranking, pagina-audits en concurrentie." },
+      { property: "og:title", content: "SEO en backlinks | Happybeez" },
+      { property: "og:description", content: "Onderzoek zoekwoorden, Google-posities en backlinks voor Happybeez met DataForSEO." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: SeoPage,
@@ -1428,13 +1433,7 @@ function Seo() {
 
       {/* ──────────────── Backlinks ──────────────── */}
       {tab === "backlinks" ? (
-        <div className="bg-card border border-dashed border-border rounded-lg p-10 text-center">
-          <ExternalLink className="h-8 w-8 text-muted-foreground/60 mx-auto mb-3" />
-          <p className="font-medium text-ink">Backlinks — binnenkort</p>
-          <p className="text-sm text-muted-foreground mt-1 max-w-md mx-auto">
-            Overzicht van verwijzende domeinen, anker-teksten en autoriteit via DataForSEO. Deze module wordt in een volgende stap ingeschakeld.
-          </p>
-        </div>
+        <SeoBacklinks domain={domain} />
       ) : null}
 
       {/* ──────────────── Instellingen ──────────────── */}
