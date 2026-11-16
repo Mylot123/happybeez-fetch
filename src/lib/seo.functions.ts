@@ -470,9 +470,9 @@ export const analyzeDomain = createServerFn({ method: "POST" })
       .insert({ user_id: userId, ...snapshot })
       .select("id, created_at")
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(error?.message ?? "Opslaan mislukt");
 
-    return { id: inserted.id, created_at: inserted.created_at, ...snapshot };
+    return { id: inserted?.id ?? null, created_at: inserted?.created_at ?? null, ...snapshot };
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Onbekende fout";
       if (!isSemrushLimitError(e)) {
