@@ -526,8 +526,6 @@ function Seo() {
   const contentGaps = storedGaps.length ? storedGaps : fallbackPlan.contentGaps;
   const pageAudit = snapshot?.page_audit ?? null;
   const analysisSource = storedActions.length || pageAudit ? "live" : "fallback";
-  const hasMetricData = snapshot ? [snapshot.rank_global, snapshot.organic_traffic, snapshot.organic_cost].some((value) => value != null) : false;
-  const hasHistoryMetricData = snapshots.some((s) => [s.rank_global, s.organic_traffic, s.organic_cost].some((value) => value != null));
 
   const trackedStats = useMemo(() => {
     const ranked = tracked.filter((t) => t.current_rank != null);
@@ -638,21 +636,12 @@ function Seo() {
             </div>
           ) : (
             <>
-              {hasMetricData ? (
-                <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
-                  <StatCard icon={Trophy} label="Globale rank" value={fmtNum(snapshot.rank_global)} delta={deltaFor(snapshots, "rank_global", true)} />
-                  <StatCard icon={Search} label="Organische keywords" value={fmtNum(snapshot.organic_keywords)} delta={deltaFor(snapshots, "organic_keywords")} />
-                  <StatCard icon={TrendingUp} label="Organisch verkeer (mnd)" value={fmtNum(snapshot.organic_traffic)} delta={deltaFor(snapshots, "organic_traffic")} />
-                  <StatCard icon={Target} label="Verkeerwaarde" value={`€${fmtNum(snapshot.organic_cost)}`} delta={deltaFor(snapshots, "organic_cost")} />
-                </div>
-              ) : (
-                <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
-                  <StatCard icon={CheckCircle2} label="SEO-plan" value="Actief" accent="green" />
-                  <StatCard icon={Lightbulb} label="Actiepunten" value={String(aiActions.length)} />
-                  <StatCard icon={TrendingUp} label="Contentkansen" value={String(contentGaps.length)} />
-                  <StatCard icon={Search} label="Keywordfocus" value={fmtNum(snapshot.organic_keywords)} />
-                </div>
-              )}
+              <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
+                <StatCard icon={Search} label="Gevolgde zoekwoorden" value={String(tracked.length)} />
+                <StatCard icon={Trophy} label="In top 3 van Google" value={String(trackedStats.top3)} accent="green" />
+                <StatCard icon={Target} label="In top 10 van Google" value={String(trackedStats.top10)} />
+                <StatCard icon={TrendingUp} label="Gemiddelde positie" value={trackedStats.avg != null ? `#${trackedStats.avg}` : "–"} />
+              </div>
 
               <div className="rounded-lg border border-wine/20 bg-wine/5 p-4 text-sm text-foreground/85 flex items-start gap-3">
                 <Sparkles className="h-5 w-5 text-wine mt-0.5 shrink-0" />
@@ -666,62 +655,46 @@ function Seo() {
                 </div>
               </div>
 
-              {snapshots.length > 1 && hasHistoryMetricData ? (
-                <Section title="Verloop domein" subtitle={`${snapshots.length} metingen bewaard — vergelijk hoe je domein zich ontwikkelt.`} icon={TrendingUp}>
-                  <details className="mb-4 rounded-md border border-border bg-secondary/30 p-3 text-sm">
-                    <summary className="cursor-pointer font-medium text-ink select-none">
-                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs mr-2">?</span>
-                      Wat betekenen deze cijfers?
-                    </summary>
-                    <div className="mt-3 space-y-2 text-muted-foreground">
-                      <p>Elke rij is een meting van hoe zoekmachines happybeez.nl op dat moment zien. Zo zie je of je website groeit.</p>
-                      <p><span className="font-medium text-ink">Globale rank:</span> de plek van je website tussen alle websites ter wereld. 4.4M betekent ongeveer plek 4,4 miljoen. Lager is beter. Een streepje betekent dat de site te klein is om mee te tellen in die wereldlijst.</p>
-                      <p><span className="font-medium text-ink">Organische KW:</span> op hoeveel zoekwoorden je website in de top 100 van Google staat, zonder te betalen. Hoger is beter.</p>
-                      <p><span className="font-medium text-ink">Verkeer (mnd):</span> hoeveel bezoekers per maand je naar schatting gratis via Google krijgt. Een streepje betekent dat je posities nog te laag staan (meestal pagina 2 of verder) om bezoekers te schatten.</p>
-                      <p><span className="font-medium text-ink">Verkeerwaarde:</span> wat die gratis bezoekers zouden kosten als je ze via Google Ads had moeten kopen. Ook hier betekent een streepje: nog te weinig bezoekers om te berekenen.</p>
-                      <p><span className="font-medium text-ink">Tip:</span> kijk vooral of Organische KW stijgt. Dat is het eerste teken dat je SEO-werk effect heeft.</p>
-                    </div>
-                  </details>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr className="text-left text-xs uppercase tracking-wider text-muted-foreground border-b border-border">
-                          <th className="py-2 pr-4">Datum</th>
-                          <th className="py-2 pr-4 text-right">Globale rank</th>
-                          <th className="py-2 pr-4 text-right">Organische KW</th>
-                          <th className="py-2 pr-4 text-right">Verkeer (mnd)</th>
-                          <th className="py-2 pr-4 text-right">Verkeerwaarde</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border">
-                        {snapshots.map((s) => (
-                          <tr key={s.id} className="hover:bg-secondary/30">
-                            <td className="py-2 pr-4 text-xs text-muted-foreground">{new Date(s.created_at).toLocaleString("nl-NL")}</td>
-                            <td className="py-2 pr-4 text-right tabular-nums">{fmtNum(s.rank_global)}</td>
-                            <td className="py-2 pr-4 text-right tabular-nums">{fmtNum(s.organic_keywords)}</td>
-                            <td className="py-2 pr-4 text-right tabular-nums">{fmtNum(s.organic_traffic)}</td>
-                            <td className="py-2 pr-4 text-right tabular-nums">€{fmtNum(s.organic_cost)}</td>
+              <Section title="Jouw posities in Google" subtitle="Echte posities uit DataForSEO voor de zoekwoorden die je volgt. Plek 1 is bovenaan Google." icon={TrendingUp}>
+                {tracked.length === 0 ? (
+                  <div className="text-sm text-muted-foreground">
+                    Je volgt nog geen zoekwoorden.{" "}
+                    <button className="text-wine underline" onClick={() => setTab("tracking")}>Voeg zoekwoorden toe</button>{" "}
+                    om je posities hier te zien.
+                  </div>
+                ) : (
+                  <>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <thead>
+                          <tr className="text-left text-xs uppercase tracking-wider text-muted-foreground border-b border-border">
+                            <th className="py-2 pr-4">Zoekwoord</th>
+                            <th className="py-2 pr-4 text-right">Positie</th>
+                            <th className="py-2 pr-4 text-right">Zoekvolume (mnd)</th>
+                            <th className="py-2 pr-4">Gemeten</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </Section>
-              ) : snapshots.length > 1 ? (
-                <Section title="Analysehistorie" subtitle={`${snapshots.length} analyses bewaard — externe rankingdata was beperkt, daarom vergelijken we de inhoudelijke SEO-output.`} icon={TrendingUp}>
-                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                    {snapshots.slice(0, 6).map((s) => (
-                      <div key={s.id} className="border border-border rounded-md p-3 bg-card text-sm">
-                        <p className="text-xs text-muted-foreground">{new Date(s.created_at).toLocaleString("nl-NL")}</p>
-                        <p className="font-medium text-ink mt-1">{(s.ai_actions?.length ?? 0) || fallbackPlan.actions.length} actiepunten</p>
-                        <p className="text-xs text-muted-foreground mt-0.5">{(s.content_gaps?.length ?? 0) || fallbackPlan.contentGaps.length} contentkansen · {fmtNum(s.organic_keywords)} keywordfocus</p>
-                      </div>
-                    ))}
-                  </div>
-                </Section>
-              ) : null}
-
-
+                        </thead>
+                        <tbody className="divide-y divide-border">
+                          {[...tracked]
+                            .sort((x, y) => (x.current_rank ?? 999) - (y.current_rank ?? 999))
+                            .slice(0, 10)
+                            .map((r) => {
+                              return (
+                                <tr key={r.id} className="hover:bg-secondary/30">
+                                  <td className="py-2 pr-4 text-ink">{r.keyword}</td>
+                                  <td className="py-2 pr-4 text-right tabular-nums font-medium">{r.current_rank != null ? `#${r.current_rank}` : "niet in top 100"}</td>
+                                  <td className="py-2 pr-4 text-right tabular-nums">{fmtNum(r.search_volume)}</td>
+                                  <td className="py-2 pr-4 text-xs text-muted-foreground">{r.last_checked_at ? new Date(r.last_checked_at).toLocaleDateString("nl-NL") : "nog niet"}</td>
+                                </tr>
+                              );
+                            })}
+                        </tbody>
+                      </table>
+                    </div>
+                    <button className="mt-3 text-sm text-wine underline" onClick={() => setTab("tracking")}>Alle zoekwoorden bekijken en posities vernieuwen</button>
+                  </>
+                )}
+              </Section>
 
               {aiActions.length > 0 ? (
                 <Section title="Concrete actiepunten" subtitle={analysisSource === "live" ? "AI-prioritering op basis van je eigen homepage + keyword-doelen." : "Direct toepasbaar SEO-plan voor Happybeez wanneer externe rankingdata leeg blijft."} icon={Lightbulb}>
