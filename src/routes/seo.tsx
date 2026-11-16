@@ -777,15 +777,12 @@ function Seo() {
               </Section>
 
               {competitors.length > 0 ? (
-                <Section title="Top concurrenten" subtitle="Domeinen die op dezelfde keywords ranken." icon={Compass}>
+                <Section title="Top concurrenten" subtitle="Websites die met dezelfde onderwerpen in Google staan." icon={Compass}>
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead>
                         <tr className="text-left text-xs uppercase tracking-wider text-muted-foreground border-b border-border">
                           <th className="py-2 pr-4">Domein</th>
-                          <th className="py-2 pr-4 text-right">Gedeelde KW</th>
-                          <th className="py-2 pr-4 text-right">Organische KW</th>
-                          <th className="py-2 pr-4 text-right">Organisch verkeer</th>
                           <th className="py-2 pr-4"></th>
                         </tr>
                       </thead>
@@ -793,9 +790,6 @@ function Seo() {
                         {competitors.map((c) => (
                           <tr key={c.domain} className="hover:bg-secondary/30">
                             <td className="py-2 pr-4 font-medium text-ink">{c.domain}</td>
-                            <td className="py-2 pr-4 text-right">{fmtNum(c.common_keywords)}</td>
-                            <td className="py-2 pr-4 text-right">{fmtNum(c.organic_keywords)}</td>
-                            <td className="py-2 pr-4 text-right">{fmtNum(c.organic_traffic)}</td>
                             <td className="py-2 pr-4 text-right">
                               <a href={`https://${c.domain}`} target="_blank" rel="noreferrer" className="text-wine inline-flex items-center gap-1 text-xs">
                                 bezoek <ExternalLink className="h-3 w-3" />
@@ -1410,7 +1404,7 @@ function Seo() {
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <p className="font-heading text-base text-ink">{c.domain}</p>
-                        <p className="text-xs text-muted-foreground mt-0.5">{fmtNum(c.common_keywords)} gedeelde keywords · {fmtNum(c.organic_traffic)} verkeer</p>
+                        {c.common_keywords != null ? <p className="text-xs text-muted-foreground mt-0.5">{fmtNum(c.common_keywords)} gedeelde keywords</p> : null}
                       </div>
                       <Button
                         variant="outline"

@@ -960,6 +960,8 @@ export const fetchRankedKeywords = createServerFn({ method: "POST" })
     let from_cache = false;
 
     try {
+      // Semrush wordt niet gebruikt (Happybeez werkt met DataForSEO): direct naar opgeslagen posities.
+      if (true) throw new Error("Semrush uitgeschakeld.");
       const organic = rowsToObjects(
         await callSemrush(
           "/domains/domain_organic",
