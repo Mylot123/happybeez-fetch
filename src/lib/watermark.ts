@@ -102,9 +102,8 @@ async function renderWatermarked(
   photo: HTMLImageElement,
   filenameBase: string,
   overlayText?: string,
+  withLogo = true,
 ): Promise<{ b64: string; contentType: "image/jpeg"; filename: string }> {
-
-  const logo = await loadLogo();
 
   let width = photo.naturalWidth || photo.width;
   let height = photo.naturalHeight || photo.height;
@@ -120,6 +119,8 @@ async function renderWatermarked(
 
   ctx.drawImage(photo, 0, 0, width, height);
 
+  if (withLogo) {
+  const logo = await loadLogo();
   // Plaats het watermerk binnen het gecentreerde vierkant, zodat het ook
   // zichtbaar blijft als een feed (Instagram/Facebook) de foto vierkant bijsnijdt.
   const safe = Math.min(width, height);
@@ -149,6 +150,7 @@ async function renderWatermarked(
   ctx.shadowBlur = Math.round(wmH * 0.25);
   ctx.drawImage(logo, x, y, wmW, wmH);
   ctx.restore();
+  }
 
   if (overlayText) drawOverlayText(ctx, width, height, overlayText);
 
@@ -187,4 +189,19 @@ export async function watermarkBase64(
   const blob = new Blob([bytes], { type: mime });
   const photo = await loadFileImage(blob);
   return renderWatermarked(photo, filenameBase);
+}
+
+/** Schone versie voor opslag (geen logo): het watermerk komt alleen bij download. */
+export async function prepareCleanImage(file: File) {
+  const photo = await loadFileImage(file);
+  return renderWatermarked(photo, file.name, undefined, false);
+}
+
+/** Schone versie van een base64-beeld voor opslag (geen logo). */
+export async function prepareCleanBase64(b64: string, mime: string, filenameBase: string) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const photo = await loadFileImage(new Blob([bytes], { type: mime }));
+  return renderWatermarked(photo, filenameBase, undefined, false);
 }

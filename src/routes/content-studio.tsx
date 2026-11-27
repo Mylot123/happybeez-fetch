@@ -40,7 +40,7 @@ import {
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { generateText } from "@/lib/ai.functions";
 import { generatePostImage, uploadUserPhoto } from "@/lib/image.functions";
-import { watermarkImage, watermarkBase64 } from "@/lib/watermark";
+import { prepareCleanImage, prepareCleanBase64 } from "@/lib/watermark";
 import { generateContentIdeas } from "@/lib/ideas.functions";
 import { signOne } from "@/lib/signed-images";
 import { downloadImage } from "@/lib/download";
@@ -589,7 +589,7 @@ function ContentStudio() {
         },
       });
       if (!result.b64) throw new Error("Geen beeld ontvangen.");
-      const wm = await watermarkBase64(result.b64, "image/png", title);
+      const wm = await prepareCleanBase64(result.b64, "image/png", title);
       const photo = await uploadPhoto({
         data: {
           org_id: currentOrg.id,
@@ -612,7 +612,7 @@ function ContentStudio() {
       };
       setPhotos((prev) => [newPhoto, ...prev.filter((p) => p.id !== newPhoto.id)]);
       pickPhoto(newPhoto.id);
-      toast.success("Beeld gegenereerd, gewatermerkt en toegevoegd aan bibliotheek.");
+      toast.success("Beeld gegenereerd en toegevoegd aan bibliotheek.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Beeldgeneratie mislukt.", {
         action: { label: "Probeer opnieuw", onClick: () => void runGenerateImage() },
@@ -637,7 +637,7 @@ function ContentStudio() {
     }
     setUploading(true);
     try {
-      const wm = await watermarkImage(file);
+      const wm = await prepareCleanImage(file);
       const title = (topic || file.name.replace(/\.[^.]+$/, "")).slice(0, 120);
       const photo = await uploadPhoto({
         data: {

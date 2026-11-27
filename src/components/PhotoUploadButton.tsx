@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { uploadUserPhoto } from "@/lib/image.functions";
-import { watermarkImage } from "@/lib/watermark";
+import { prepareCleanImage } from "@/lib/watermark";
 import { useCurrentOrg } from "@/hooks/use-current-org";
 import { speciesFromPath } from "@/lib/photo-taxonomy";
 import { FolderUp } from "lucide-react";
@@ -69,7 +69,7 @@ export function PhotoUploadButton({ onUploaded, compact, folderId }: Props) {
         const tags = [...species, ...tagsFromFilename(file.name, segs.join(" "))].filter(
           (t, i, a) => a.indexOf(t) === i,
         ).slice(0, 14);
-        const { b64, contentType, filename } = await watermarkImage(file);
+        const { b64, contentType, filename } = await prepareCleanImage(file);
         const row = await upload({
           data: {
             org_id: currentOrgId,
@@ -95,7 +95,7 @@ export function PhotoUploadButton({ onUploaded, compact, folderId }: Props) {
     if (dirRef.current) dirRef.current.value = "";
     if (ok > 0) {
       // Geen automatische AI-tagging meer: tags komen gratis uit map- en bestandsnamen.
-      toast.success(`${ok} foto('s) geüpload met watermerk${fail ? `, ${fail} mislukt` : ""}.`);
+      toast.success(`${ok} foto('s) geüpload${fail ? `, ${fail} mislukt` : ""}.`);
       onUploaded?.();
 
     } else if (fail) {
