@@ -53,6 +53,8 @@ function Kennisbank() {
   const { currentOrgId } = useCurrentOrg();
   const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [bulkProgress, setBulkProgress] = useState("");
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState<string | null>(null);
   const [channel, setChannel] = useState<string | null>(null);
@@ -131,6 +133,46 @@ function Kennisbank() {
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
   }, [photos]);
 
+  async function deleteAllPhotos() {
+    if (!currentOrgId) return toast.error("Geen organisatie gekozen.");
+    const answer = window.prompt(
+      "Hiermee verwijder je ALLE foto's uit de beeldbank (ook uit de opslag). Mapjes blijven bestaan. Typ VERWIJDER om te bevestigen.",
+    );
+    if (answer?.trim().toUpperCase() !== "VERWIJDER") return;
+    setBulkDeleting(true);
+    let removed = 0;
+    try {
+      for (;;) {
+        const { data, error } = await supabase
+          .from("library_photos")
+          .select("id, storage_path")
+          .eq("org_id", currentOrgId)
+          .limit(200);
+        if (error) throw error;
+        if (!data || data.length === 0) break;
+        const paths = data.map((r) => r.storage_path).filter((x): x is string => Boolean(x));
+        if (paths.length) {
+          const { error: stErr } = await supabase.storage.from("library-photos").remove(paths);
+          if (stErr) throw stErr;
+        }
+        const { error: delErr } = await supabase
+          .from("library_photos")
+          .delete()
+          .in("id", data.map((r) => r.id));
+        if (delErr) throw delErr;
+        removed += data.length;
+        setBulkProgress(String(removed));
+      }
+      toast.success(`${removed} foto's verwijderd. Je kunt nu de schone map uploaden.`);
+    } catch (e) {
+      toast.error(`Verwijderen gestopt na ${removed} foto's: ${e instanceof Error ? e.message : "onbekende fout"}`);
+    } finally {
+      setBulkDeleting(false);
+      setBulkProgress("");
+      void load();
+    }
+  }
+
   async function createFolder() {
     const name = newFolder.trim();
     if (!name) return;
@@ -200,15 +242,25 @@ function Kennisbank() {
         <TabsContent value="photos" className="mt-5">
           <div className="mb-4 flex items-center justify-between gap-3 flex-wrap rounded-lg border border-border bg-card px-4 py-3">
             <div className="text-xs text-muted-foreground max-w-xl">
-              Upload je eigen foto's naar de gedeelde bibliotheek. Er wordt
-              automatisch een licht <span className="font-semibold text-ink">Happybeez</span>-watermerk
-              rechtsonder toegevoegd voordat de foto wordt opgeslagen.
+              Upload je eigen foto's naar de gedeelde bibliotheek. Foto's worden
+              schoon bewaard; het <span className="font-semibold text-ink">Happybeez</span>-logo
+              komt er pas op bij gebruik of downloaden.
             </div>
             <div className="flex items-center gap-2 flex-wrap">
               <PhotoUploadButton
                 folderId={activeFolder !== "all" && activeFolder !== "none" ? activeFolder : null}
                 onUploaded={() => void load()}
               />
+              <Button
+                size="sm"
+                variant="outline"
+                className="text-destructive border-destructive/40 hover:bg-destructive/10"
+                disabled={bulkDeleting}
+                onClick={() => void deleteAllPhotos()}
+              >
+                <Trash2 className="h-4 w-4" />
+                {bulkDeleting ? `Verwijderen… ${bulkProgress}` : "Alle foto's verwijderen"}
+              </Button>
             </div>
           </div>
           <div className="mb-4 rounded-lg border border-border bg-card px-4 py-3">
