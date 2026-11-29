@@ -909,7 +909,6 @@ function Kalender() {
                             await downloadImage(
                               editing.image_url!,
                               editing.title || "post",
-                              editing.title || undefined,
                             );
 
                             toast.success("Afbeelding gedownload.");
@@ -1425,7 +1424,6 @@ function PostDetail({
                     await downloadImage(
                       item.image_url!,
                       item.title || "post",
-                      item.title || undefined,
                     );
                     toast.success("Afbeelding gedownload met watermerk.");
                   } catch {

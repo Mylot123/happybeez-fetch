@@ -309,13 +309,13 @@ export function PostMockup({
 }) {
   const inner =
     channel === "linkedin" ? (
-      <LinkedInMockup image={image} caption={caption} overlayText={title} />
+      <LinkedInMockup image={image} caption={caption} />
     ) : channel === "facebook" ? (
-      <FacebookMockup image={image} caption={caption} overlayText={title} slides={slides} slideImages={slideImages} />
+      <FacebookMockup image={image} caption={caption} slides={slides} slideImages={slideImages} />
     ) : channel === "blog" || channel === "website" ? (
       <BlogMockup image={image} caption={caption} title={title ?? ""} />
     ) : (
-      <PhoneMockup image={image} caption={caption} overlayText={title} slides={slides} slideImages={slideImages} />
+      <PhoneMockup image={image} caption={caption} slides={slides} slideImages={slideImages} />
     );
   return <div style={HB_VARS as React.CSSProperties}>{inner}</div>;
 }

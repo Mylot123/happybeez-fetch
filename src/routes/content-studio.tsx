@@ -1424,19 +1424,19 @@ ${carouselMode ? `CAROUSEL:
                 <PhoneMockup
                   image={previewImage}
                   caption={generated}
-                  overlayText={suggestedTitle || topic || undefined}
+                  overlayText={undefined}
                   slides={carousel.length > 0 ? carousel : undefined}
                   slideImages={carousel.length > 0 ? slideImages : undefined}
                 />
               )}
               {channel === "linkedin" && (
-                <LinkedInMockup image={previewImage} caption={generated} overlayText={suggestedTitle || topic || undefined} />
+                <LinkedInMockup image={previewImage} caption={generated} overlayText={undefined} />
               )}
               {channel === "facebook" && (
                 <FacebookMockup
                   image={previewImage}
                   caption={generated}
-                  overlayText={suggestedTitle || topic || undefined}
+                  overlayText={undefined}
                   slides={carousel.length > 0 ? carousel : undefined}
                   slideImages={carousel.length > 0 ? slideImages : undefined}
                 />
