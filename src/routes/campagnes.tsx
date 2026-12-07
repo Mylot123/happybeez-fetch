@@ -3,7 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Sparkles, Loader2, CalendarRange, Check, Archive, History, RotateCcw, AlertTriangle, ArrowRight, Pencil, RefreshCw } from "lucide-react";
+import { Sparkles, Loader2, CalendarRange, Check, Archive, History, RotateCcw, AlertTriangle, ArrowRight, Pencil, RefreshCw, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -23,6 +23,7 @@ import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { StandaloneCampaigns } from "@/components/StandaloneCampaigns";
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrentOrg } from "@/hooks/use-current-org";
+import { amsterdamDate, monthWindow } from "@/lib/campaign-planning";
 import {
   generateCampaignPlan,
   setCampaignPlanStatus,
@@ -35,8 +36,12 @@ import {
 export const Route = createFileRoute("/campagnes")({
   head: () => ({
     meta: [
-      { title: "Campagnes — SocialMotor" },
-      { name: "description", content: "Maandelijkse campagneplanner: thema, doel en contentblokken per week." },
+      { title: "Campagneplanner | Happybeez Social Studio" },
+      { name: "description", content: "Plan Happybeez-campagnes voor de komende zes maanden met maandthema’s en weekblokken." },
+      { property: "og:title", content: "Campagneplanner | Happybeez Social Studio" },
+      { property: "og:description", content: "Plan Happybeez-campagnes voor de komende zes maanden met maandthema’s en weekblokken." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: () => (
@@ -60,9 +65,13 @@ const STATUS_LABEL: Record<string, string> = {
 
 function CampagnesPage() {
   const { currentOrgId } = useCurrentOrg();
-  const now = new Date();
-  const [month, setMonth] = useState(now.getMonth() + 1);
-  const [year, setYear] = useState(now.getFullYear());
+  const today = amsterdamDate();
+  const [month, setMonth] = useState(Number(today.slice(5, 7)));
+  const [year, setYear] = useState(Number(today.slice(0, 4)));
+  const [windowOffset, setWindowOffset] = useState(0);
+  const visibleMonths = useMemo(() => monthWindow(today, windowOffset), [today, windowOffset]);
+  const firstMonth = visibleMonths[0];
+  const lastMonth = visibleMonths[5];
   const [extra, setExtra] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -89,7 +98,7 @@ function CampagnesPage() {
       const { data, error } = await supabase
         .from("campaign_plans")
         .select("id, theme, goal, summary, status, month, year")
-        .eq("org_id", currentOrgId!)
+        .eq("org_id", currentOrgId ?? "")
         .eq("year", year)
         .eq("month", month)
         .maybeSingle();
@@ -105,7 +114,7 @@ function CampagnesPage() {
       const { data, error } = await supabase
         .from("campaign_blocks")
         .select("id, name, pillar, week, hook, platforms, notes, sort_order")
-        .eq("plan_id", planQuery.data!.id)
+        .eq("plan_id", planQuery.data?.id ?? "")
         .order("sort_order", { ascending: true });
       if (error) throw error;
       return data;
@@ -119,7 +128,7 @@ function CampagnesPage() {
       const { data, error } = await supabase
         .from("campaign_plan_versions")
         .select("id, created_at, prev_status, snapshot")
-        .eq("plan_id", planQuery.data!.id)
+        .eq("plan_id", planQuery.data?.id ?? "")
         .order("created_at", { ascending: false })
         .limit(10);
       if (error) throw error;
@@ -127,59 +136,68 @@ function CampagnesPage() {
     },
   });
 
-  const yearPlansQuery = useQuery({
-    queryKey: ["campaign-plans-year", currentOrgId, year],
-    enabled: !!currentOrgId,
+  const windowPlansQuery = useQuery({
+    queryKey: ["campaign-plans-window", currentOrgId, firstMonth?.key, lastMonth?.key],
+    enabled: !!currentOrgId && !!firstMonth && !!lastMonth,
     queryFn: async () => {
+      if (!currentOrgId || !firstMonth || !lastMonth) return [];
       const { data, error } = await supabase
         .from("campaign_plans")
-        .select("id, month, theme, status")
-        .eq("org_id", currentOrgId!)
-        .eq("year", year);
+        .select("id, year, month, theme, status")
+        .eq("org_id", currentOrgId)
+        .gte("year", firstMonth.year)
+        .lte("year", lastMonth.year);
       if (error) throw error;
       return data ?? [];
     },
   });
 
-  const yearPostsQuery = useQuery({
-    queryKey: ["calendar-year-counts", currentOrgId, year],
-    enabled: !!currentOrgId,
+  const windowPostsQuery = useQuery({
+    queryKey: ["calendar-window-counts", currentOrgId, firstMonth?.key, lastMonth?.key],
+    enabled: !!currentOrgId && !!firstMonth && !!lastMonth,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("content_calendar_items")
-        .select("publish_date")
-        .eq("org_id", currentOrgId!)
-        .gte("publish_date", `${year}-01-01`)
-        .lte("publish_date", `${year}-12-31`);
-      if (error) throw error;
-      const counts = new Array(12).fill(0) as number[];
-      for (const row of data ?? []) {
-        if (!row.publish_date) continue;
-        const m = Number(row.publish_date.slice(5, 7)) - 1;
-        if (m >= 0 && m < 12) counts[m] = (counts[m] ?? 0) + 1;
+      if (!currentOrgId || !firstMonth || !lastMonth) return {};
+      const counts: Record<string, number> = {};
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase
+          .from("content_calendar_items")
+          .select("id,publish_date")
+          .eq("org_id", currentOrgId)
+          .gte("publish_date", firstMonth.start)
+          .lte("publish_date", lastMonth.end)
+          .order("id")
+          .range(from, from + 999);
+        if (error) throw error;
+        for (const row of data ?? []) {
+          if (!row.publish_date) continue;
+          const key = row.publish_date.slice(0, 7);
+          counts[key] = (counts[key] ?? 0) + 1;
+        }
+        if (!data || data.length < 1000) break;
       }
       return counts;
     },
   });
 
-  const years = useMemo(() => {
-    const y = now.getFullYear();
-    return [y - 1, y, y + 1];
-  }, [now]);
-
+  const browse = (offset: number) => {
+    setWindowOffset(offset);
+    const first = monthWindow(today, offset)[0];
+    if (first) { setMonth(first.month); setYear(first.year); }
+    setEditTheme(false);
+  };
 
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ["campaign-plan", currentOrgId, year, month] });
     qc.invalidateQueries({ queryKey: ["campaign-blocks"] });
     qc.invalidateQueries({ queryKey: ["campaign-plan-versions"] });
-    qc.invalidateQueries({ queryKey: ["campaign-plans-year", currentOrgId, year] });
+    qc.invalidateQueries({ queryKey: ["campaign-plans-window", currentOrgId] });
   };
 
   const runGenerate = async () => {
     if (!currentOrgId) return;
     setBusy(true);
     try {
-      await gen({ data: { org_id: currentOrgId, month, year, extraContext: extra || undefined } });
+      await gen({ data: { org_id: currentOrgId, month, year, ...(extra ? { extraContext: extra } : {}) } });
       toast.success("Maandplan gegenereerd");
       setExtra("");
       invalidate();
@@ -246,7 +264,7 @@ function CampagnesPage() {
         data: {
           plan_id: planQuery.data.id,
           block_id: blockId,
-          instruction: weekInstruction.trim() || undefined,
+          ...(weekInstruction.trim() ? { instruction: weekInstruction.trim() } : {}),
         },
       });
       toast.success("Week opnieuw gegenereerd");
@@ -289,26 +307,7 @@ function CampagnesPage() {
             Elke maand een thema en 4 contentblokken. de Bijenspecialist gebruikt jullie merkprofiel en de kalender om suggesties te doen.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <select
-            value={month}
-            onChange={(e) => setMonth(Number(e.target.value))}
-            className="h-10 px-3 rounded-md border border-border bg-background text-sm capitalize"
-          >
-            {MONTHS.map((m, i) => (
-              <option key={m} value={i + 1}>{m}</option>
-            ))}
-          </select>
-          <select
-            value={year}
-            onChange={(e) => setYear(Number(e.target.value))}
-            className="h-10 px-3 rounded-md border border-border bg-background text-sm"
-          >
-            {years.map((y) => (
-              <option key={y} value={y}>{y}</option>
-            ))}
-          </select>
-        </div>
+
       </header>
 
       {/* Uitleg samenspel campagne ↔ kalender */}
@@ -348,43 +347,31 @@ function CampagnesPage() {
 
       <StandaloneCampaigns />
 
-      {/* Jaaroverzicht */}
-      <section className="mb-6">
-        <h2 className="font-heading text-base font-semibold text-ink mb-3">
-          Jaaroverzicht {year} — plan meerdere maanden vooruit
-        </h2>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-          {MONTHS.map((m, i) => {
-            const p = (yearPlansQuery.data ?? []).find((x) => x.month === i + 1);
-            const postCount = yearPostsQuery.data?.[i] ?? 0;
-            const active = month === i + 1;
+      <section className="mb-6" aria-label="Maandenoverzicht">
+        <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
+          <h2 className="font-heading text-base font-semibold text-ink">Komende zes maanden</h2>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="icon" aria-label="Vorige maand" title="Vorige maand" onClick={() => browse(windowOffset - 1)}><ChevronLeft className="w-4 h-4" /></Button>
+            {windowOffset !== 0 && <Button variant="ghost" size="sm" onClick={() => browse(0)}>Vanaf deze maand</Button>}
+            <Button variant="outline" size="icon" aria-label="Volgende maand" title="Volgende maand" onClick={() => browse(windowOffset + 1)}><ChevronRight className="w-4 h-4" /></Button>
+          </div>
+        </div>
+        {(windowPlansQuery.isError || windowPostsQuery.isError) && <p role="alert" className="text-sm text-destructive mb-3">Het maandenoverzicht kon niet worden geladen. <Button variant="ghost" size="sm" onClick={() => { void windowPlansQuery.refetch(); void windowPostsQuery.refetch(); }}>Opnieuw proberen</Button></p>}
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          {visibleMonths.map((m) => {
+            const p = (windowPlansQuery.data ?? []).find((x) => x.month === m.month && x.year === m.year);
+            const postCount = windowPostsQuery.data?.[m.key] ?? 0;
+            const active = month === m.month && year === m.year;
             return (
-              <button
-                key={m}
-                onClick={() => setMonth(i + 1)}
-                className={`text-left rounded-lg border p-3 transition-colors ${
-                  active
-                    ? "border-wine bg-card ring-1 ring-wine/30"
-                    : "border-border/60 bg-card hover:bg-secondary/50"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs uppercase tracking-widest text-muted-foreground capitalize">
-                    {m}
-                  </span>
-                  {p && (
-                    <Badge variant={p.status === "approved" || p.status === "active" ? "default" : "secondary"} className="text-[10px]">
-                      {STATUS_LABEL[p.status] ?? p.status}
-                    </Badge>
-                  )}
+              <Button key={m.key} variant="outline" aria-pressed={active} aria-label={`${MONTHS[m.month - 1]} ${m.year}`} onClick={() => { setMonth(m.month); setYear(m.year); setEditTheme(false); }}
+                className={`h-auto min-h-28 w-full flex flex-col items-stretch justify-start whitespace-normal text-left p-3 ${active ? "border-wine bg-card ring-1 ring-wine/30" : "border-border/60 bg-card hover:bg-secondary/50"}`}>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-xs text-muted-foreground capitalize">{MONTHS[m.month - 1]} {m.year}</span>
+                  {p && <Badge variant={p.status === "approved" || p.status === "active" ? "default" : "secondary"} className="text-[10px]">{STATUS_LABEL[p.status] ?? p.status}</Badge>}
                 </div>
-                <p className={`text-sm mt-1 line-clamp-2 ${p ? "font-medium text-ink" : "text-muted-foreground italic"}`}>
-                  {p?.theme ?? "Nog geen thema"}
-                </p>
-                <p className="text-[11px] text-muted-foreground mt-1">
-                  {postCount} {postCount === 1 ? "post" : "posts"} in kalender
-                </p>
-              </button>
+                <p className={`text-sm mt-1 line-clamp-2 ${p ? "font-medium text-ink" : "text-muted-foreground italic"}`}>{windowPlansQuery.isPending ? "Laden…" : windowPlansQuery.isError ? "Niet geladen" : p?.theme ?? "Nog geen thema"}</p>
+                <p className="text-[11px] text-muted-foreground mt-1">{windowPostsQuery.isPending ? "Laden…" : windowPostsQuery.isError ? "Telling niet beschikbaar" : `${postCount} ${postCount === 1 ? "post" : "posts"} in kalender`}</p>
+              </Button>
             );
           })}
         </div>

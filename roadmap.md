@@ -1,3 +1,6 @@
 - [x] Chat via ElevenLabs text-only (kanaal-variabele, start bij eerste bericht, 5 min idle), oude chat weg, donkere balk weg
 - [x] Backlinks: echte DataForSEO-cijfers, verwijzende websites en filterbare links tonen.
 - [x] Backlinks: accounttoegang en ophalen in de ingelogde app controleren.
+- [x] Campagneplanner: rollend overzicht van zes maanden met jaartallen en bladeren.
+- [x] Weekvoorstellen: maandthema, weekblokken en actieve losse campagnes per publicatiedatum meenemen.
+- [x] Campagneplanning: regels testen en ingelogde werking controleren, inclusief vernieuwen en tekst opslaan.

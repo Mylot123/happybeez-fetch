@@ -12,3 +12,5 @@
 Public Bijenkenner chat and voice both use the same ElevenLabs agent client-side (chat in textOnly mode with dynamicVariables kanaal), so prompt, model and knowledge base live in one place.
 - Alle teamleden (editor) hebben volledige rechten in alle modules; geen admin-only acties in de app.
 - Backlinks use authenticated DataForSEO server functions with strict task-status checking and a ten-minute query cache; this prevents misleading empty results and repeat paid requests.
+- Keep rolling month windows and publication-date campaign selection in the browser-safe campaign-planning module, shared with authenticated week generation; this prevents year-boundary and theme mismatches.
+- Week generation uses the AI Gateway SDK with the existing model and drains the response stream before validating and saving; this avoids incomplete proposals and unnecessary calls for filled slots.

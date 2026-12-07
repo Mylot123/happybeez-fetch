@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { amsterdamDate } from "@/lib/campaign-planning";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, CheckCircle2, Lightbulb, Loader2, Pencil, Sparkles, Trash2 } from "lucide-react";
@@ -27,6 +29,7 @@ type Item = {
   image_url: string | null;
   image_storage_path?: string | null;
   publish_date: string | null;
+  review_notes: string | null;
 };
 
 export function ReviewInbox() {
@@ -45,6 +48,7 @@ export function ReviewInbox() {
   const [draft, setDraft] = useState("");
   const [draftTitle, setDraftTitle] = useState("");
   const [draftDate, setDraftDate] = useState("");
+  const [saving, setSaving] = useState(false);
   const openEdit = (it: Item) => {
     setEditing(it.id);
     setDraft(it.content_text ?? "");
@@ -53,23 +57,26 @@ export function ReviewInbox() {
   };
 
   const key = ["review-inbox", currentOrg?.id];
-  const { data: items = [], isLoading } = useQuery({
+  const { data: items = [], isLoading, isError } = useQuery({
     queryKey: key,
     enabled: !!currentOrg,
     queryFn: async (): Promise<Item[]> => {
-      const todayStr = new Date().toISOString().slice(0, 10);
+      if (!currentOrg) return [];
+      const todayStr = amsterdamDate();
       // Verlopen voorstellen automatisch naar Ideeën verplaatsen, zodat de inbox alleen actuele berichten toont.
-      await supabase
+      const { error: archiveError } = await supabase
         .from("content_calendar_items")
         .update({ status: "draft" })
-        .eq("org_id", currentOrg!.id)
+        .eq("org_id", currentOrg?.id ?? "")
         .eq("status", "review")
         .lt("publish_date", todayStr);
+      if (archiveError) throw archiveError;
       const { data, error } = await supabase
         .from("content_calendar_items")
-        .select("id,title,channel,content_text,image_url,image_storage_path,publish_date")
-        .eq("org_id", currentOrg!.id)
+        .select("id,title,channel,content_text,image_url,image_storage_path,publish_date,review_notes")
+        .eq("org_id", currentOrg?.id ?? "")
         .eq("status", "review")
+        .gte("publish_date", todayStr)
         .order("publish_date", { ascending: true });
       if (error) throw error;
       return withFreshImageUrls(data ?? []);
@@ -83,7 +90,7 @@ export function ReviewInbox() {
       const { data, error } = await supabase
         .from("content_calendar_items")
         .select("id,title,channel,scheduled_at,publish_date")
-        .eq("org_id", currentOrg!.id)
+        .eq("org_id", currentOrg?.id ?? "")
         .in("status", ["scheduled", "approved"])
         .order("scheduled_at", { ascending: true })
         .limit(20);
@@ -91,7 +98,7 @@ export function ReviewInbox() {
       return data ?? [];
     },
   });
-  const today = new Date().toISOString().slice(0, 10);
+  const today = amsterdamDate();
   const refresh = () =>
     Promise.all([qc.invalidateQueries({ queryKey: key }), qc.invalidateQueries({ queryKey: schedKey })]);
 
@@ -119,12 +126,34 @@ export function ReviewInbox() {
   }
 
   async function saveText(id: string) {
-    const { error } = await supabase.from("content_calendar_items").update({ content_text: draft, title: draftTitle.trim() || "Bericht", publish_date: draftDate || null })
-      .eq("id", id);
-    if (error) return toast.error(error.message);
-    toast.success("Wijzigingen opgeslagen.");
-    setEditing(null);
-    refresh();
+    if (!draftDate || draftDate < today) return toast.error("Kies vandaag of een toekomstige datum.");
+    if (!draft.trim()) return toast.error("Vul de tekst van het bericht in.");
+    setSaving(true);
+    try {
+      const { error } = await supabase.from("content_calendar_items").update({ content_text: draft, title: draftTitle.trim() || "Bericht", publish_date: draftDate }).eq("id", id);
+      if (error) throw error;
+      toast.success("Wijzigingen opgeslagen.");
+      setEditing(null);
+      await refresh();
+      await qc.invalidateQueries({ queryKey: ["calendar-items"] });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Opslaan mislukt.");
+    } finally { setSaving(false); }
+  }
+
+  async function generate(replaceReview = false) {
+    if (!currentOrg) return;
+    if (replaceReview && !window.confirm("De nog niet goedgekeurde automatische voorstellen voor de komende week opnieuw schrijven op basis van de huidige campagnes? Goedgekeurde en ingeplande berichten blijven behouden.")) return;
+    if (!replaceReview && items.length && !window.confirm(`Er staan al ${items.length} voorstellen klaar. Nieuwe maken voor de lege weekvakken? Bestaande berichten blijven ongewijzigd.`)) return;
+    setBusy("gen");
+    try {
+      const result = await gen({ data: { orgId: currentOrg.id, replaceReview } });
+      if (result.updated) toast.success(`${result.updated} weekbericht${result.updated === 1 ? "" : "en"} vernieuwd op basis van de huidige campagnes.`);
+      else if (result.created) toast.success(`${result.created} nieuw${result.created === 1 ? "" : "e"} weekbericht${result.created === 1 ? "" : "en"} staat klaar.`);
+      else toast.info("De drie weekvakken zijn al gevuld. Er zijn geen nieuwe berichten gemaakt.");
+      await refresh();
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Voorstellen maken mislukt."); }
+    finally { setBusy(null); }
   }
 
   return (
@@ -138,21 +167,16 @@ export function ReviewInbox() {
               : "Er staat niets klaar. Laat de app de berichten voor deze week maken."}
           </p>
         </div>
-        <button
-          type="button"
-          disabled={!currentOrg || busy === "gen"}
-          onClick={() => {
-            if (items.length && !window.confirm(`Er staan al ${items.length} voorstellen klaar. Toch nieuwe maken voor de lege weekvakken?`)) return;
-            run("gen", () => gen({ data: { orgId: currentOrg!.id } }), "Weekvoorstel staat klaar in de lege weekvakken.");
-          }}
-          className="inline-flex items-center gap-2 rounded-full bg-signal text-white px-4 py-2.5 text-[13.5px] font-bold disabled:opacity-60"
-        >
+        <div className="flex items-center gap-2 flex-wrap">
+        {items.length > 0 && <Button variant="outline" disabled={busy !== null} onClick={() => void generate(true)}><Sparkles className="w-4 h-4" /> Weekvoorstel vernieuwen</Button>}
+        <Button disabled={!currentOrg || busy !== null} onClick={() => void generate()}>
           {busy === "gen" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
           {busy === "gen" ? "Bezig met schrijven…" : "Maak weekvoorstel (3 berichten)"}
-        </button>
+        </Button>
+        </div>
       </div>
 
-      {isLoading ? (
+      {isError ? <p role="alert" className="text-sm text-destructive">Berichten konden niet worden geladen. <Button variant="ghost" size="sm" onClick={() => void refresh()}>Opnieuw proberen</Button></p> : isLoading ? (
         <p className="text-[13px] text-[#9C9C94]">Laden…</p>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -175,6 +199,7 @@ export function ReviewInbox() {
                       new Date(it.publish_date).toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long" })}
                   </span>
                 </div>
+                {it.review_notes && <p className="text-xs text-muted-foreground">{it.review_notes}</p>}
                 <button type="button" onClick={() => openEdit(it)} className="text-left font-heading text-[15px] font-bold text-ink hover:text-signal-deep">
                   {it.title}
                 </button>
@@ -189,9 +214,9 @@ export function ReviewInbox() {
               </div>
               <div className="px-4 pb-3">
                 {options[it.id] ? (
-                  options[it.id]!.length ? (
+                  (options[it.id]?.length ?? 0) ? (
                     <div className="grid grid-cols-6 gap-1.5">
-                      {options[it.id]!.map((o) => (
+                      {options[it.id]?.map((o) => (
                         <button
                           key={o.id}
                           title={o.title}
@@ -260,7 +285,7 @@ export function ReviewInbox() {
                   <b className="text-signal-deep">{LABEL[s.channel] ?? s.channel}</b> · {s.title}
                   {(s.scheduled_at ?? s.publish_date) && (
                     <span className="text-[#9C9C94]">
-                      {" "}· {new Date(s.scheduled_at ?? s.publish_date!).toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "short" })}
+                      {" "}· {new Date(s.scheduled_at ?? s.publish_date ?? "").toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "short" })}
                     </span>
                   )}
                 </span>
@@ -276,7 +301,7 @@ export function ReviewInbox() {
           </ul>
         </div>
       )}
-      <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
+      <Dialog open={!!editing} onOpenChange={(o) => { if (!o && !saving) setEditing(null); }}>
         <DialogContent className="max-w-xl font-sans">
           <DialogHeader>
             <DialogTitle className="font-heading text-ink">Bericht aanpassen</DialogTitle>
@@ -296,12 +321,10 @@ export function ReviewInbox() {
             </label>
           </div>
           <DialogFooter className="gap-2">
-            <button onClick={() => setEditing(null)} className="rounded-full border border-line px-4 py-2 text-[13px] font-semibold text-ink">
-              Annuleren
-            </button>
-            <button onClick={() => editing && saveText(editing)} className="rounded-full bg-signal text-white px-4 py-2 text-[13px] font-bold">
-              Wijzigingen opslaan
-            </button>
+            <Button variant="outline" disabled={saving} onClick={() => setEditing(null)}>Annuleren</Button>
+            <Button disabled={saving} onClick={() => { if (editing) void saveText(editing); }}>
+              {saving && <Loader2 className="w-4 h-4 animate-spin" />} Wijzigingen opslaan
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
