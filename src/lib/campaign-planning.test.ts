@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { amsterdamDate, monthWindow, weekSlots, campaignContext, canReplaceWeekProposal } from "./campaign-planning";
+import { amsterdamDate, monthWindow, weekSlots, campaignContext, canReplaceWeekProposal, stripTitlePrefix } from "./campaign-planning";
 
 test("six relevant months cross from December 2026 into January 2027", () => {
   assert.deepEqual(monthWindow("2026-12-07").map((m) => m.key), ["2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05"]);
@@ -38,7 +38,7 @@ test("the commercial campaign owns LinkedIn while Instagram keeps the editorial 
   assert.match(linkedin.prompt, /Handgemaakt relatiegeschenk uit Boekel/);
   const instagram = campaignContext("2026-12-09", "instagram", plans, [], campaigns);
   assert.equal(instagram.campaigns.length, 0);
-  assert.match(instagram.prompt, /geen losse verkoopcampagne/);
+  assert.match(instagram.prompt, /Neem niets over van andere kanalen/);
 });
 test("expired future inactive and other-channel campaigns are excluded", () => {
   assert.equal(campaignContext("2026-12-26", "instagram", plans, [], campaigns).campaigns.length, 0);
@@ -50,6 +50,17 @@ test("expired future inactive and other-channel campaigns are excluded", () => {
 test("the correct week block is selected including the fourth block at month end", () => {
   const blocks = [{ id: "w2", plan_id: "dec", week: 2, name: "Cadeautips", hook: "Geef biodiversiteit", notes: null, platforms: ["instagram"] }, { id: "w4", plan_id: "dec", week: 4, name: "Jaarafsluiting", hook: null, notes: null, platforms: [] }];
   assert.equal(campaignContext("2026-12-09", "instagram", plans, blocks, []).block?.id, "w2");
-  assert.equal(campaignContext("2026-12-10", "facebook", plans, blocks, []).block?.id, "w2");
+  assert.equal(campaignContext("2026-12-10", "facebook", plans, blocks, []).block, undefined);
   assert.equal(campaignContext("2026-12-31", "facebook", plans, blocks, []).block?.id, "w4");
+});
+test("haalt datum en kanaal uit de titel", () => {
+  assert.equal(stripTitlePrefix("2026-12-08 | Laat de tuin met rust"), "Laat de tuin met rust");
+  assert.equal(stripTitlePrefix("Instagram: Leven achter de leemstop"), "Leven achter de leemstop");
+});
+
+test("neemt geen weekblok van een ander kanaal over", () => {
+  const plans = [{ id: "p", month: 12, year: 2026, theme: "Winterrust", goal: null, summary: null, status: "approved" }];
+  const blocks = [{ id: "b", plan_id: "p", week: 2, name: "Houtbewerking", hook: null, notes: null, platforms: ["linkedin"] }];
+  assert.equal(campaignContext("2026-12-09", "instagram", plans, blocks, []).block, undefined);
+  assert.equal(campaignContext("2026-12-08", "linkedin", plans, blocks, []).block?.id, "b");
 });

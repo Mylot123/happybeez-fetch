@@ -34,6 +34,27 @@ export function weekSlots(today: string) {
   });
 }
 
+export const CHANNEL_ROLES: Record<WeekChannel, string> = {
+  linkedin: "De maker en ondernemer. Ambacht in Boekel, het levenswerk van Pieter van Breugel, handwerk tegenover catalogusproducten, duurzame relatiegeschenken en biodiversiteit op bedrijfsterreinen.",
+  instagram: "Natuur en verwondering. De biologie van solitaire bijen in dit seizoen, wat je ziet of wat er verborgen gebeurt. Geen werkplaats, zagen, boren of cassettes als onderwerp.",
+  facebook: "De praktische tuinier. Een toegankelijke, haalbare tuintip voor particulieren die past bij het seizoen. Geen werkplaats, zagen, boren of cassettes als onderwerp.",
+};
+
+export const CHANNEL_PHOTO_HINTS: Record<WeekChannel, string[]> = {
+  linkedin: ["werkplaats", "ambacht", "beukenhout", "bijenhotel"],
+  instagram: ["metselbij", "nestgang", "leemstop", "nest"],
+  facebook: ["tuin", "winter", "stengels", "bijenhotel"],
+};
+
+/** Haalt datums, jaartallen en kanaalnamen vooraan een titel weg, zoals "2026-12-08 | ". */
+export function stripTitlePrefix(title: string): string {
+  let t = title.trim();
+  for (let i = 0; i < 3; i++) {
+    t = t.replace(/^(\d{4}-\d{2}-\d{2}|\d{1,2}[-/]\d{1,2}([-/]\d{2,4})?|\d{4}|linkedin|instagram|facebook)\s*[|:·,]?\s*/i, "").trim();
+  }
+  return t || title.trim();
+}
+
 type MonthPlan = { id: string; month: number; year: number; theme: string; goal: string | null; summary: string | null; status: string };
 type WeekBlock = { id: string; plan_id: string; week: number | null; name: string; hook: string | null; notes: string | null; platforms: string[] };
 type Campaign = { id: string; name: string; description: string | null; start_date: string; end_date: string; status: string; channels: string[]; posts_per_week: number };
@@ -44,7 +65,8 @@ export function campaignContext(date: string, channel: string, plans: MonthPlan[
   const week = Math.min(4, Math.ceil(Number(date.slice(8, 10)) / 7));
   const plan = plans.find((p) => p.year === year && p.month === month && ["approved", "active"].includes(p.status));
   const weekBlocks = plan ? blocks.filter((b) => b.plan_id === plan.id && b.week === week) : [];
-  const block = weekBlocks.find((b) => !b.platforms.length || b.platforms.includes(channel)) ?? weekBlocks[0];
+  // Nooit terugvallen op een weekblok van een ander kanaal: dan kopiëren alle kanalen hetzelfde onderwerp.
+  const block = weekBlocks.find((b) => b.platforms.includes(channel)) ?? weekBlocks.find((b) => !b.platforms.length);
   // Een losse actiecampagne krijgt één vast kanaal per week. De overige posts blijven
   // bij het maandthema, zodat bereik en commercie elkaar niet verdringen.
   const active = campaigns.filter((c) => {
@@ -54,13 +76,16 @@ export function campaignContext(date: string, channel: string, plans: MonthPlan[
   });
   const lines = [
     `Publicatiedatum: ${date}; kanaal: ${channel}.`,
+    `Rol van dit kanaal: ${CHANNEL_ROLES[channel as WeekChannel] ?? ""}`,
     plan && `Goedgekeurd maandthema: ${plan.theme}. Doel: ${plan.goal ?? ""}. Toelichting: ${plan.summary ?? ""}.`,
     block && `Weekblok ${week}: ${block.name}. Hook: ${block.hook ?? ""}. Inhoud: ${block.notes ?? ""}.`,
     ...active.map((c) => `COMMERCIËLE ACTIECAMPAGNE VOOR DIT BERICHT: ${c.name}. Inhoud: ${c.description ?? ""}. Looptijd: ${c.start_date} t/m ${c.end_date}.`),
     active.length
       ? "Schrijf één gericht campagnebericht. Gebruik het maandthema alleen als het de actie natuurlijk ondersteunt en voeg geen verplicht tweede onderwerp toe."
       : plan
-        ? "Dit is een redactioneel bereikbericht. Volg het maandthema en vooral het concrete weekblok. Neem geen losse verkoopcampagne of cadeauhoek toe."
+        ? block
+          ? "Dit is een redactioneel bereikbericht. Volg het maandthema en vooral het concrete weekblok, binnen de rol van dit kanaal. Neem geen losse verkoopcampagne of cadeauhoek toe."
+          : "Dit is een redactioneel bereikbericht. Er is geen weekblok voor dit kanaal: kies binnen het maandthema en het seizoenskader een eigen onderwerp dat past bij de rol van dit kanaal. Neem niets over van andere kanalen."
         : "Er is geen goedgekeurd maandthema of actieve campagne voor dit kanaal. Gebruik uitsluitend het meegegeven seizoenskader en verzin geen campagne.",
   ].filter(Boolean);
   return { plan, block, campaigns: active, prompt: lines.join("\n"), label: [...active.map((c) => c.name), plan?.theme].filter(Boolean).join(" · ") };
