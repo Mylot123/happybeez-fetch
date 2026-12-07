@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { ReviewInbox } from "@/components/ReviewInbox";
+import { InstructieKaart } from "@/components/InstructieKaart";
 import { useAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/")({
@@ -98,6 +99,8 @@ function Dashboard() {
           </span>
         </div>
       </div>
+
+      <InstructieKaart />
 
       <ReviewInbox />
 
