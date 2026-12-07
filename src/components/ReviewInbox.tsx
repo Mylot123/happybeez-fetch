@@ -15,6 +15,7 @@ import {
 } from "@/lib/autopilot.functions";
 import { rejectPost } from "@/lib/posts.functions";
 import { withFreshImageUrls } from "@/lib/signed-images";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const LABEL: Record<string, string> = { instagram: "Instagram", facebook: "Facebook", linkedin: "LinkedIn", blog: "Blog" };
 
@@ -42,12 +43,28 @@ export function ReviewInbox() {
   const [busy, setBusy] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+  const [draftTitle, setDraftTitle] = useState("");
+  const [draftDate, setDraftDate] = useState("");
+  const openEdit = (it: Item) => {
+    setEditing(it.id);
+    setDraft(it.content_text ?? "");
+    setDraftTitle(it.title);
+    setDraftDate(it.publish_date?.slice(0, 10) ?? "");
+  };
 
   const key = ["review-inbox", currentOrg?.id];
   const { data: items = [], isLoading } = useQuery({
     queryKey: key,
     enabled: !!currentOrg,
     queryFn: async (): Promise<Item[]> => {
+      const todayStr = new Date().toISOString().slice(0, 10);
+      // Verlopen voorstellen automatisch naar Ideeën verplaatsen, zodat de inbox alleen actuele berichten toont.
+      await supabase
+        .from("content_calendar_items")
+        .update({ status: "draft" })
+        .eq("org_id", currentOrg!.id)
+        .eq("status", "review")
+        .lt("publish_date", todayStr);
       const { data, error } = await supabase
         .from("content_calendar_items")
         .select("id,title,channel,content_text,image_url,image_storage_path,publish_date")
@@ -102,8 +119,10 @@ export function ReviewInbox() {
   }
 
   async function saveText(id: string) {
-    const { error } = await supabase.from("content_calendar_items").update({ content_text: draft }).eq("id", id);
+    const { error } = await supabase.from("content_calendar_items").update({ content_text: draft, title: draftTitle.trim() || "Bericht", publish_date: draftDate || null })
+      .eq("id", id);
     if (error) return toast.error(error.message);
+    toast.success("Wijzigingen opgeslagen.");
     setEditing(null);
     refresh();
   }
@@ -141,7 +160,7 @@ export function ReviewInbox() {
             <article key={it.id} className="border border-line rounded-[14px] overflow-hidden flex flex-col">
               <div className="aspect-[4/5] bg-signal-soft">
                 {it.image_url ? (
-                  <img src={it.image_url} alt={it.title} className="w-full h-full object-cover" />
+                  <img src={it.image_url} alt={it.title} onClick={() => openEdit(it)} className="w-full h-full object-cover cursor-pointer" />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center text-[#9C9C94] text-[13px]">
                     Geen foto gevonden
@@ -152,34 +171,21 @@ export function ReviewInbox() {
                 <div className="flex items-center justify-between text-[11.5px] font-bold">
                   <span className="text-signal-deep">{LABEL[it.channel] ?? it.channel}</span>
                   <span className="text-[#9C9C94]">
-                    {it.publish_date && it.publish_date < today && (
-                      <span className="mr-1.5 rounded-full bg-destructive/10 text-destructive px-2 py-0.5">Verlopen</span>
-                    )}
                     {it.publish_date &&
                       new Date(it.publish_date).toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long" })}
                   </span>
                 </div>
-                <h3 className="font-heading text-[15px] font-bold text-ink">{it.title}</h3>
-                {editing === it.id ? (
-                  <>
-                    <textarea
-                      value={draft}
-                      onChange={(e) => setDraft(e.target.value)}
-                      rows={8}
-                      className="w-full border border-line rounded-lg p-2 text-[13px]"
-                    />
-                    <div className="flex gap-2">
-                      <button onClick={() => saveText(it.id)} className="text-[12.5px] font-bold text-signal-deep">
-                        Opslaan
-                      </button>
-                      <button onClick={() => setEditing(null)} className="text-[12.5px] text-[#75766F]">
-                        Annuleren
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <p className="text-[13px] text-[#4A4B45] whitespace-pre-line line-clamp-[10]">{it.content_text}</p>
-                )}
+                <button type="button" onClick={() => openEdit(it)} className="text-left font-heading text-[15px] font-bold text-ink hover:text-signal-deep">
+                  {it.title}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openEdit(it)}
+                  title="Klik om aan te passen"
+                  className="text-left text-[13px] text-[#4A4B45] whitespace-pre-line line-clamp-[10] rounded-md hover:bg-signal-soft/50 -mx-1 px-1"
+                >
+                  {it.content_text}
+                </button>
               </div>
               <div className="px-4 pb-3">
                 {options[it.id] ? (
@@ -216,10 +222,7 @@ export function ReviewInbox() {
                   Goedkeuren & inplannen
                 </button>
                 <button
-                  onClick={() => {
-                    setEditing(it.id);
-                    setDraft(it.content_text ?? "");
-                  }}
+                  onClick={() => openEdit(it)}
                   className="inline-flex items-center justify-center gap-1.5 rounded-full border border-line py-2 text-[12.5px] font-semibold text-ink"
                 >
                   <Pencil className="w-3.5 h-3.5" /> Tekst aanpassen
@@ -273,6 +276,35 @@ export function ReviewInbox() {
           </ul>
         </div>
       )}
+      <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
+        <DialogContent className="max-w-xl font-sans">
+          <DialogHeader>
+            <DialogTitle className="font-heading text-ink">Bericht aanpassen</DialogTitle>
+          </DialogHeader>
+          <div className="grid gap-3">
+            <label className="grid gap-1 text-[12.5px] font-semibold text-ink">
+              Titel (intern)
+              <input value={draftTitle} onChange={(e) => setDraftTitle(e.target.value)} className="border border-line rounded-lg p-2 text-[13.5px] font-normal" />
+            </label>
+            <label className="grid gap-1 text-[12.5px] font-semibold text-ink">
+              Tekst van het bericht
+              <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={12} className="border border-line rounded-lg p-2 text-[13.5px] font-normal" />
+            </label>
+            <label className="grid gap-1 text-[12.5px] font-semibold text-ink">
+              Datum
+              <input type="date" min={today} value={draftDate} onChange={(e) => setDraftDate(e.target.value)} className="border border-line rounded-lg p-2 text-[13.5px] font-normal w-fit" />
+            </label>
+          </div>
+          <DialogFooter className="gap-2">
+            <button onClick={() => setEditing(null)} className="rounded-full border border-line px-4 py-2 text-[13px] font-semibold text-ink">
+              Annuleren
+            </button>
+            <button onClick={() => editing && saveText(editing)} className="rounded-full bg-signal text-white px-4 py-2 text-[13px] font-bold">
+              Wijzigingen opslaan
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }
