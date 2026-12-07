@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { happybeezVoicePrompt } from "./happybeez-voice";
+import { HAPPYBEEZ_EDITORIAL_RULES, seasonalGuidance } from "./editorial-guidance";
 
 const schema = z.object({
   org_id: z.string().uuid(),
@@ -75,7 +76,8 @@ export const generateContentIdeas = createServerFn({ method: "POST" })
       "Je bent een senior social media strateeg. Je geeft exact 5 concrete, uiteenlopende content-ideeën voor één post. " +
       "HARDE MERKREGEL: dit merk maakt handgemaakte bijenhotels voor WILDE/SOLITAIRE bijen. Er wordt geen honing geproduceerd, geoogst of verkocht. " +
       "Gebruik nooit de woorden honing, honing oogsten, imker, bijenkorf, honingraat, bijenvolk of bijenpak in titel, hook of angle. Schrijf 'wilde bijen', niet generiek 'bijen'. " +
-      "De titel moet exact de lading van de hook dekken; de hook noemt een concreet gevolg, risico of verrassend feit (bijv. 'Een splinterige nestgang kan vleugels van een wilde bij beschadigen'), geen algemene inleiding. " +
+      "De titel moet exact de lading van de hook dekken. De hook noemt een concreet gevolg, risico, inzicht of herkenbare observatie uit het opgegeven onderwerp, geen algemene inleiding en geen terugkerend nestgangverhaal. " +
+      HAPPYBEEZ_EDITORIAL_RULES + " " +
       "Gebruik nooit gedachtestreepjes of koppelstreepjes tussen zinsdelen (geen '—', '–' of ' - '); dat leest als AI-tekst. " +
       "Antwoord uitsluitend in geldig JSON, in het Nederlands, structuur: " +
       `{"ideas":[{"title": string (max 80 tekens, concreet onderwerp), "hook": string (max 120 tekens, eerste regel/scrollstopper), "angle": string (1 zin waarom dit werkt voor dit kanaal en type)}]}. ` +
@@ -86,6 +88,7 @@ export const generateContentIdeas = createServerFn({ method: "POST" })
       campaignLine,
       blockLine,
       `Datum van de post: ${data.date}. Kanaal: ${data.channel}. Type content: ${data.content_type}.`,
+      seasonalGuidance(data.date),
       "Zorg dat elk idee past bij het gekozen type content (bijv. bij 'educatief' gaat het om leren/kennisoverdracht).",
       "Sluit aan bij het campagnethema en het week-blok als die er zijn. Varieer de 5 ideeën in invalshoek zodat de gebruiker echt kan kiezen.",
       data.extraContext ? `Extra context: ${data.extraContext}` : "",

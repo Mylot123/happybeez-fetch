@@ -45,13 +45,23 @@ export function campaignContext(date: string, channel: string, plans: MonthPlan[
   const plan = plans.find((p) => p.year === year && p.month === month && ["approved", "active"].includes(p.status));
   const weekBlocks = plan ? blocks.filter((b) => b.plan_id === plan.id && b.week === week) : [];
   const block = weekBlocks.find((b) => !b.platforms.length || b.platforms.includes(channel)) ?? weekBlocks[0];
-  const active = campaigns.filter((c) => c.status === "active" && c.start_date <= date && c.end_date >= date && c.channels.includes(channel));
+  // Een losse actiecampagne krijgt één vast kanaal per week. De overige posts blijven
+  // bij het maandthema, zodat bereik en commercie elkaar niet verdringen.
+  const active = campaigns.filter((c) => {
+    if (c.status !== "active" || c.start_date > date || c.end_date < date || !c.channels.includes(channel)) return false;
+    const campaignChannel = c.channels.includes("linkedin") ? "linkedin" : c.channels[0];
+    return campaignChannel === channel;
+  });
   const lines = [
     `Publicatiedatum: ${date}; kanaal: ${channel}.`,
     plan && `Goedgekeurd maandthema: ${plan.theme}. Doel: ${plan.goal ?? ""}. Toelichting: ${plan.summary ?? ""}.`,
     block && `Weekblok ${week}: ${block.name}. Hook: ${block.hook ?? ""}. Inhoud: ${block.notes ?? ""}.`,
-    ...active.map((c) => `LEIDENDE ACTIEVE CAMPAGNE: ${c.name}. Inhoud: ${c.description ?? ""}. Looptijd: ${c.start_date} t/m ${c.end_date}.`),
-    active.length ? "De post moet herkenbaar over de actieve campagne gaan. Combineer met het maandthema waar passend; de actieve campagne heeft voorrang." : plan ? "De post moet herkenbaar aansluiten op dit maandthema en het relevante weekblok." : "Er is geen goedgekeurd maandthema of actieve campagne voor deze datum en dit kanaal. Kies een passend seizoensthema.",
+    ...active.map((c) => `COMMERCIËLE ACTIECAMPAGNE VOOR DIT BERICHT: ${c.name}. Inhoud: ${c.description ?? ""}. Looptijd: ${c.start_date} t/m ${c.end_date}.`),
+    active.length
+      ? "Schrijf één gericht campagnebericht. Gebruik het maandthema alleen als het de actie natuurlijk ondersteunt en voeg geen verplicht tweede onderwerp toe."
+      : plan
+        ? "Dit is een redactioneel bereikbericht. Volg het maandthema en vooral het concrete weekblok. Neem geen losse verkoopcampagne of cadeauhoek toe."
+        : "Er is geen goedgekeurd maandthema of actieve campagne voor dit kanaal. Gebruik uitsluitend het meegegeven seizoenskader en verzin geen campagne.",
   ].filter(Boolean);
   return { plan, block, campaigns: active, prompt: lines.join("\n"), label: [...active.map((c) => c.name), plan?.theme].filter(Boolean).join(" · ") };
 }

@@ -43,6 +43,8 @@ import { useAuth } from "@/lib/auth";
 import { generateText } from "@/lib/ai.functions";
 import { downloadImage } from "@/lib/download";
 import { withFreshImageUrls } from "@/lib/signed-images";
+import { happybeezVoicePrompt } from "@/lib/happybeez-voice";
+import { HAPPYBEEZ_EDITORIAL_RULES, seasonalGuidance } from "@/lib/editorial-guidance";
 
 import {
   CHANNEL_RULES,
@@ -227,7 +229,6 @@ type FormState = {
   publish_date: string;
   content_text: string;
   notes: string;
-  canva_link: string;
 };
 
 const blankForm = (date: string): FormState => ({
@@ -238,7 +239,6 @@ const blankForm = (date: string): FormState => ({
   publish_date: date,
   content_text: "",
   notes: "",
-  canva_link: "",
 });
 
 export const Route = createFileRoute("/kalender")({
@@ -321,7 +321,6 @@ function Kalender() {
       publish_date: item.publish_date ?? "",
       content_text: item.content_text ?? "",
       notes: item.notes ?? "",
-      canva_link: item.canva_link ?? "",
     });
     setShowModal(true);
   }
@@ -342,7 +341,6 @@ function Kalender() {
       publish_date: form.publish_date,
       content_text: form.content_text || null,
       notes: form.notes || null,
-      canva_link: form.canva_link || null,
     };
 
     if (editing) {
@@ -378,8 +376,11 @@ function Kalender() {
   async function aiGenerate() {
     setGenerating(true);
     try {
-      const prompt = `Schrijf een ${form.content_type.replace("_", " ")} post voor ${form.channel} voor een bedrijf dat bijenhotels verkoopt. De toon is warm, educatief en passioneel over natuur en biodiversiteit.${form.title ? ` Onderwerp: ${form.title}.` : ""} Schrijf in het Nederlands. Geef alleen de posttekst terug, geen uitleg.`;
-      const { text } = await generate({ data: { prompt } });
+      const prompt = `Schrijf een ${form.content_type.replace("_", " ")} post voor ${form.channel} namens Happybeez.${form.title ? ` Het verplichte hoofdonderwerp is: ${form.title}.` : " Kies één onderwerp uit het seizoenskader."}
+${seasonalGuidance(form.publish_date)}
+${HAPPYBEEZ_EDITORIAL_RULES}
+Happybeez verkoopt handgemaakte bijenhotels voor wilde en solitaire bijen uit Boekel en verkoopt geen honing. Schrijf in het Nederlands. Geef alleen de posttekst terug, zonder titel of uitleg.`;
+      const { text } = await generate({ data: { prompt, system: happybeezVoicePrompt() } });
       setForm((p) => ({ ...p, content_text: text }));
       toast.success("AI content gegenereerd.");
     } catch (err) {
@@ -462,8 +463,8 @@ function Kalender() {
           <li>
             <span className="text-ink font-medium">Nieuw item:</span> klik op een
             lege dag of op <span className="font-medium">"Nieuw item"</span> rechtsboven
-            om zelf een post in te plannen (titel, kanaal, type, datum, tekst,
-            status en optioneel een Canva-link).
+            om zelf een post in te plannen met titel, kanaal, type, datum, tekst
+            en status. Een foto voeg je toe via de Content Studio.
           </li>
 
 
@@ -859,18 +860,6 @@ function Kalender() {
                   value={form.notes}
                   onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))}
                   placeholder="Interne notities…"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="cal-canva">Canva link</Label>
-                <Input
-                  id="cal-canva"
-                  value={form.canva_link}
-                  onChange={(e) =>
-                    setForm((p) => ({ ...p, canva_link: e.target.value }))
-                  }
-                  placeholder="https://canva.com/…"
                 />
               </div>
 

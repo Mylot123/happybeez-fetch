@@ -26,21 +26,25 @@ test("renewing requires an explicit request and never replaces approved schedule
   for (const status of ["approved", "scheduled", "published", "draft"]) assert.equal(canReplaceWeekProposal({ status, source_type: "autopilot" }, true), false);
   assert.equal(canReplaceWeekProposal({ status: "review", source_type: "manual" }, true), false);
 });
-const campaigns = [{ id: "christmas", name: "Kerstcampagne december", description: "Bijenhotel als duurzaam kerstcadeau", status: "active", start_date: "2026-12-01", end_date: "2026-12-25", channels: ["instagram"], posts_per_week: 2 }];
+const campaigns = [{ id: "christmas", name: "Duurzaam Kerstcadeau & Eindejaarsgeschenk", description: "Handgemaakt relatiegeschenk uit Boekel", status: "active", start_date: "2026-12-01", end_date: "2026-12-25", channels: ["linkedin", "instagram", "facebook"], posts_per_week: 1 }];
 test("the publication month selects its own approved theme across years", () => {
   assert.equal(campaignContext("2027-01-06", "instagram", plans, [], campaigns).plan?.id, "jan");
   assert.equal(campaignContext("2026-12-09", "instagram", [{ ...plans[0], id: "draft", year: 2026, month: 12, theme: "Concept", goal: null, summary: null, status: "concept" }], [], []).plan, undefined);
 });
-test("active Christmas campaign takes priority on its selected channel within its dates", () => {
-  const result = campaignContext("2026-12-09", "instagram", plans, [], campaigns);
-  assert.equal(result.campaigns[0]?.id, "christmas");
-  assert.equal(result.plan?.id, "dec");
-  assert.match(result.prompt, /Bijenhotel als duurzaam kerstcadeau/);
+test("the commercial campaign owns LinkedIn while Instagram keeps the editorial week theme", () => {
+  const linkedin = campaignContext("2026-12-08", "linkedin", plans, [], campaigns);
+  assert.equal(linkedin.campaigns[0]?.id, "christmas");
+  assert.equal(linkedin.plan?.id, "dec");
+  assert.match(linkedin.prompt, /Handgemaakt relatiegeschenk uit Boekel/);
+  const instagram = campaignContext("2026-12-09", "instagram", plans, [], campaigns);
+  assert.equal(instagram.campaigns.length, 0);
+  assert.match(instagram.prompt, /geen losse verkoopcampagne/);
 });
 test("expired future inactive and other-channel campaigns are excluded", () => {
   assert.equal(campaignContext("2026-12-26", "instagram", plans, [], campaigns).campaigns.length, 0);
   assert.equal(campaignContext("2026-11-30", "instagram", plans, [], campaigns).campaigns.length, 0);
   assert.equal(campaignContext("2026-12-09", "facebook", plans, [], campaigns).campaigns.length, 0);
+  assert.equal(campaignContext("2026-12-09", "instagram", plans, [], [{ ...campaigns[0], channels: ["instagram"] }]).campaigns.length, 1);
   assert.equal(campaignContext("2026-12-09", "instagram", plans, [], [{ ...campaigns[0], id: "draft", name: "Concept", description: null, start_date: "2026-12-01", end_date: "2026-12-25", channels: ["instagram"], posts_per_week: 2, status: "concept" }]).campaigns.length, 0);
 });
 test("the correct week block is selected including the fourth block at month end", () => {

@@ -16,3 +16,4 @@ Public Bijenkenner chat and voice both use the same ElevenLabs agent client-side
 - Week generation uses the AI Gateway SDK with the existing model and drains the response stream before validating and saving; this avoids incomplete proposals and unnecessary calls for filled slots.
 - Review photo selection shares one picker in cards and editing dialogs; authenticated search filters metadata within the post organization and returns at most six signed images, avoiding full-library downloads and AI analysis.
 - Keep the Happybeez writing voice and its style examples in the browser-safe happybeez-voice module, shared by week proposals, Content Studio, ideas and campaign planning, so every generated post uses the same Jozef-style voice.
+- Keep editorial structure and publication-date season rules in the browser-safe editorial-guidance module, shared by every post generator, so no channel invents off-season maintenance or drifts away from its assigned topic.

@@ -43,6 +43,8 @@ import { generatePostImage, uploadUserPhoto } from "@/lib/image.functions";
 import { prepareCleanImage, prepareCleanBase64 } from "@/lib/watermark";
 import { generateContentIdeas } from "@/lib/ideas.functions";
 import { happybeezVoicePrompt } from "@/lib/happybeez-voice";
+import { HAPPYBEEZ_EDITORIAL_RULES, seasonalGuidance } from "@/lib/editorial-guidance";
+import { campaignContext } from "@/lib/campaign-planning";
 import { signOne } from "@/lib/signed-images";
 import { downloadImage } from "@/lib/download";
 
@@ -275,6 +277,7 @@ function ContentStudio() {
     website: string | null;
   } | null>(null);
   const selectedPhotoId = photoByChannel[channel] ?? null;
+  const [editorialContext, setEditorialContext] = useState("");
 
   const [generatingImage, setGeneratingImage] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -400,6 +403,36 @@ function ContentStudio() {
       cancelled = true;
     };
   }, [currentOrg]);
+
+  useEffect(() => {
+    if (!currentOrg) {
+      setEditorialContext("");
+      return;
+    }
+    let cancelled = false;
+    const year = Number(saveDate.slice(0, 4));
+    const month = Number(saveDate.slice(5, 7));
+    void (async () => {
+      const [plansResult, blocksResult, campaignsResult] = await Promise.all([
+        supabase.from("campaign_plans").select("id,year,month,theme,goal,summary,status")
+          .eq("org_id", currentOrg.id).eq("year", year).eq("month", month).in("status", ["approved", "active"]),
+        supabase.from("campaign_blocks").select("id,plan_id,week,name,hook,notes,platforms").eq("org_id", currentOrg.id),
+        supabase.from("campaigns").select("id,name,description,start_date,end_date,channels,status,posts_per_week")
+          .eq("org_id", currentOrg.id).eq("status", "active").lte("start_date", saveDate).gte("end_date", saveDate),
+      ]);
+      if (cancelled) return;
+      const error = plansResult.error ?? blocksResult.error ?? campaignsResult.error;
+      if (error) {
+        setEditorialContext("");
+        return;
+      }
+      const context = campaignContext(saveDate, channel, plansResult.data ?? [], blocksResult.data ?? [], campaignsResult.data ?? []);
+      setEditorialContext(context.prompt);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [currentOrg, saveDate, channel]);
 
 
   // Zoek in de database alleen kandidaten die passen bij onderwerp/zoekwoorden,
@@ -700,101 +733,19 @@ function ContentStudio() {
       const toneLabel = TONES.find((t) => t.value === tone)?.label ?? "warm en educatief";
       const channelHint = CHANNELS.find((c) => c.value === channel)?.hint ?? "";
       const instagramPlaybook = `
-INSTAGRAM VIRAL-PLAYBOOK (verplicht volgen voor Instagram):
-• Doel: saves + shares + profielbezoeken. "Slow virality" via educatie en herkenning, niet schreeuwerig.
-• EÉN HOOFDBOODSCHAP per post: één probleem, één inzicht, één actie.
-• HOOK (max 12 woorden, eerste regel): laat scrollen stoppen.
-• DEELBAARHEID: concreet, praktisch inzicht.
-• STRUCTUUR probleem → oplossing met korte alinea's.
-• LENGTE: MAX 150 woorden (100–140). B1, "je/jij".
-• GEEN MARKDOWN. Bullets = emoji vooraan.
-• EMOJI: 1–4 functioneel.
-• CTA: één concrete inhoudelijke vraag. Bij een praktische checklist mag de CTA opslaan of delen zijn.
-• HASHTAGS: 3–5 onderaan, mix branded + niche.
-• Vermijd absolute claims, generieke "bijen" (gebruik "wilde bijen").
-
-INSTAGRAM HUMANIZER (AI-tells vermijden, verplicht):
-• Verboden woorden en frases: "duik mee in", "ontdek de wereld van", "in de wereld van", "cruciaal", "essentieel", "transformerend", "transformeren", "naadloos", "ontgrendel", "baanbrekend", "game changer", "revolutionair", "magisch", "betoverend", "een ware", "niet zomaar", "laten we eens kijken", "het geheim van", "alles wat je moet weten", "next level", "must have", "het is geen geheim dat", "in een notendop", "stel je voor".
-• Geen opening met "Wist je dat" of "Ben jij ook", geen holle afsluiters als "Wat vind jij?" of "Laat het weten in de comments!".
-• Geen staccato-trucjes ("Simpel. Natuurlijk. Mooi."), geen "Niet X, maar Y"-constructies, geen drieslagen achter elkaar.
-• Geen gedachtestreepjes, geen emoji-rijen (nooit 🔥🔥🔥), geen uitroeptekens achter elke zin.
-• Schrijf zoals een vakman uit de werkplaats in Boekel praat: concreet, nuchter, met een eigen observatie.
+INSTAGRAM: 100 tot 150 woorden, B1 en je/jij. Eén hoofdboodschap en een eerste regel van maximaal 12 woorden. Kies een observatie, korte uitleg of praktische tip; geen verplichte checklist. Gebruik 1 tot 4 functionele emoji's, 3 tot 5 relevante hashtags onderaan en één inhoudelijke slotvraag. Alleen bij een echte checklist mag opslaan of delen de afsluiting zijn.
+Geen markdown, clickbait, "Wist je dat", "Wat vind jij?", marketingclichés, staccato-drieslagen, emoji-rijen of overdreven claims. Schrijf wilde bijen in plaats van generiek bijen.
 `;
       const CAROUSEL_RULES = `Structuur: slide 1 is de cover (maximaal 6 woorden, met een duidelijke belofte). Slide 2 is een tweede cover die op zichzelf ook werkt, want Instagram toont slide 2 opnieuw aan wie slide 1 oversloeg. Slides 3 tot en met de voorlaatste geven elk precies één idee, inzicht of stap (maximaal 60 tekens per slide). De voorlaatste slide is een recap die je kunt screenshotten. De laatste slide is één CTA met één actie (opslaan, delen of DM). Geen gedachtestreepjes.`;
       const facebookPlaybook = `
-FACEBOOK PLAYBOOK (verplicht volgen voor Facebook):
-• Doel: reacties + delen + community-gevoel. Niet "stoppen met scrollen" maar "meedoen met gesprek".
-• Persoonlijker dan Instagram. Open met een herkenbare vraag of observatie ("Heb jij vroeger ook meer bijen in de tuin gezien dan nu?").
-• EÉN HOOFDBOODSCHAP per post.
-• STRUCTUUR: herkenbare opening → kort probleem → praktische uitleg → Happybeez-koppeling (zacht, pas ná de educatieve waarde) → één concrete vraag of deel-CTA.
-• LENGTE: standaard KORT, 40 tot 80 woorden. Korte posts krijgen op Facebook de meeste reacties. Alleen bij een verhaal of uitleg die echt ruimte nodig heeft mag het 120 tot 180 woorden worden. Nooit wollig. B1, "je/jij".
-• DE EERSTE REGEL is de hook: Facebook kapt af na ca. 2 regels. Die regel moet zonder de rest begrijpelijk en prikkelend zijn.
-• KIES PRECIES ÉÉN VORM die past bij het doel (reacties, delen of klik):
-  1. Herkenningsvraag (reacties): "Zie jij dit jaar ook minder bijen in je tuin?"
-  2. Deze of die (reacties): twee opties, lezer kiest. "Lavendel of tijm, wat trekt bij jou meer bijen?"
-  3. Herinnering/nostalgie (reacties): "Weet je nog hoe het vroeger zoemde in de tuin van je opa?"
-  4. Praktische tip (delen): één concrete handeling die iemand vandaag kan doen.
-  5. Misverstand rechtzetten (delen): een veelgehoorde fout en wat wel klopt.
-  6. Achter de schermen in de werkplaats in Boekel (reacties + vertrouwen).
-  7. Seizoensmoment (delen): wat er nu in de natuur gebeurt en wat je ermee doet.
-  8. Mini-verhaal van een echte observatie (reacties). Nooit verzinnen.
-  9. Kinderen en natuur (delen): iets om samen met kinderen te doen of te leren.
-  10. Aankondiging of nieuw product (klik): kort, met één duidelijke reden waarom nu.
-• ONTWERP OM TE DELEN: delen weegt het zwaarst in het Facebook-algoritme. Vraag jezelf: zou iemand dit doorsturen naar een buurman, ouder of vriend met een tuin? Nuttig, herkenbaar of hartverwarmend.
-• GEEN MARKDOWN. Geen sterretjes/bullets met * of -. Korte alinea's, witregels tussen blokken.
-• TOON: rustig, deskundig, natuurvriendelijk, menselijk. Lokale trots ("handgemaakt in Boekel") werkt hier sterker dan op Instagram.
-• WAARDEN die delen uitlokken: zorg voor natuur, tegen verstening, kinderen iets leren, ambacht, biodiversiteit dichtbij huis, kleine actie groot effect.
-• CTA: één concrete reactievraag of deel-CTA, NOOIT "sla op". Voorbeelden: "Deel dit met iemand met een tuin.", "Herken jij dit in jouw tuin?", "Welke bloemen doen het goed bij jou?"
-• VERBODEN (engagement bait, wordt door Facebook afgestraft): "tag iemand", "like als", "reageer met JA", "deel als je het eens bent", "typ 1 als", en ja/nee-vragen zonder inhoud. Ook geen te algemene vragen ("Wat vind jij hiervan?").
-• LINKS: zet een link liever in de eerste reactie dan in de posttekst, tenzij het doel een klik is.
-• Vermijd harde verkoop. Educatie eerst, product als oplossing.
-• HASHTAGS: maximaal 0 tot 2 onderaan, liever geen. Geen lijst hashtags.
-• Vermijd absolute claims, generieke "bijen" (gebruik "wilde bijen" / "solitaire bijen").
+FACEBOOK: meestal 40 tot 90 woorden, persoonlijk en geschikt voor een gesprek met tuinliefhebbers. Begin met een herkenbare observatie of concrete vraag. Gebruik één hoofdboodschap, korte alinea's en één inhoudelijke reactievraag. Hooguit 2 relevante hashtags, liever geen. Lokale trots uit Boekel alleen als die bij het onderwerp past.
+Geen markdown, harde verkoop, algemene "Wat vind jij?"-vraag of engagement bait zoals taggen, liken of reageren met JA. Schrijf wilde of solitaire bijen in plaats van generiek bijen.
 `;
+
       const linkedinPlaybook = `
-LINKEDIN PLAYBOOK (verplicht volgen voor LinkedIn):
-• Doel: reacties, shares, profielbezoeken via professionele micro-inzichten. GEEN likes-jacht, GEEN engagement farming ("reageer BIJ als…"), GEEN harde verkoop.
-• TOON: professioneel, deskundig, rustig, toegankelijk, menselijk. Happybeez = betrouwbare expert in wilde bijen, biodiversiteit en natuurvriendelijke bijenhotels.
-• EÉN HOOFDBOODSCHAP per post. Eén scherpe stelling, observatie of misverstand.
-• STRUCTUUR (strikt):
-  1. HOOK: sterke professionele observatie of stelling in MAX 12 woorden, als losse openingsregel.
-  2. Korte uitleg van probleem of misverstand (1–2 zinnen).
-  3. 2–4 praktische inzichten of tips, elk op een nieuwe regel met witregel ertussen. Mag een 🌿 / ☀️ / 🐝 / 📌 emoji vooraan, maximaal één per regel.
-  4. Subtiele Happybeez-koppeling, PAS NA de educatieve waarde. Productdetails alleen als inhoudelijk relevant: handgemaakt in Boekel, onbehandeld beukenhout, Douglas hout, geborsteld RVS, diepe gladde nestgangen, verschillende diameters, verwisselbare cassettes.
-  5. Afsluitende INHOUDELIJKE vraag waarop professionals vanuit eigen ervaring kunnen reageren — concreet over tuin, werkplek, bedrijfsterrein, schoolplein of duurzaam/MVO-beleid. NIET "Wat vind jij hiervan?".
-• LENGTE: 900–1400 tekens. Korte zinnen, korte alinea's, witregels tussen blokken.
-• GEEN MARKDOWN, geen sterretjes, geen ###-koppen, geen lijsten met "-" of "*".
-• EMOJI: maximaal 3, functioneel (🌿 biodiversiteit, 🐝 bijen, ☀️ zon, 🚫 gif, 📌 checklist). Niet elke regel een emoji.
-• HASHTAGS: maximaal 3 onderaan, relevant (bv. #biodiversiteit #wildebijen #bijenhotel).
-• Vermijd: clickbait, overdreven claims ("red de bijen", "perfecte oplossing"), generieke "bijen" — gebruik "wilde bijen" / "solitaire bijen". Benadruk dat een bijenhotel alleen werkt mét bloemen, zon, beschutting en gifvrije omgeving.
-• Relevant voor: bedrijven met groen terrein, scholen, zorginstellingen, gemeenten, hoveniers, vastgoed, recreatieparken, duurzame ondernemers, HR/CSR/ESG-verantwoordelijken én tuinliefhebbers.
-
-LINKEDIN ALGORITME 2026 (verplicht):
-• DE VOUW: LinkedIn kapt op mobiel af na ca. 210 tekens ("...meer weergeven"). De eerste 2 regels moeten samen onder 210 tekens blijven en nieuwsgierigheid wekken zonder clickbait. Geen begroeting, geen aanloop, geen "Vandaag wil ik iets delen".
-• GEEN EXTERNE LINK in de posttekst (halveert het bereik). Verwijs hooguit naar "link in de eerste reactie".
-• HASHTAGS: 0 tot 3 specifieke niche-hashtags. Liever 1 goede dan 5 algemene.
-• Schrijf voor "dwell time": concrete details, getallen en een herkenbare situatie houden lezers vast.
-• De slotvraag moet een reactie van minimaal een zin uitlokken (ervaring, mening, voorbeeld), geen ja/nee-vraag.
-
-HOOKFORMULES (kies er precies één die past bij het onderwerp):
-1. Misverstand: "De meeste bijenhotels in tuinen blijven leeg. Dit is de reden."
-2. Contra-intuïtief inzicht: een stelling die tegen de gangbare aanname ingaat.
-3. Concreet getal: "Nederland heeft 360 soorten wilde bijen. De helft staat op de Rode Lijst."
-4. Mini-verhaal uit de werkplaats in Boekel: begin midden in een moment.
-5. Observatie uit de praktijk: "Vorige week zag ik bij een schoolplein..."
-6. Voor/na: hoe een plek veranderde nadat er bloemen, zon en nestgelegenheid kwamen.
-7. Fout die we zelf maakten en wat we ervan leerden.
-8. Vraag die klanten ons steeds stellen, met een verrassend antwoord.
-9. Kleine actie, groot effect: één concrete handeling met meetbaar resultaat.
-10. Stelling voor professionals (MVO, ESG, groen terrein) die discussie uitnodigt.
-Feiten en getallen moeten kloppen; verzin geen cijfers, klanten of anekdotes. Gebruik bij twijfel een algemene observatie.
-
-HUMANIZER-REGELS (AI-tells vermijden, verplicht):
-• Verboden woorden: "in het huidige landschap", "duik in", "ontgrendel", "naadloos", "cruciaal", "essentieel", "baanbrekend", "game changer", "revolutionair", "navigeren", "faciliteren", "optimaliseren", "synergie", "holistisch", "transformeren", "tapijt", "paradigma".
-• Geen staccato-trucjes zoals "Kort. Krachtig. Klaar." of "Niet X. Niet Y. Maar Z."
-• Geen retorische drieslagen achter elkaar, geen "Het resultaat?" als losse zin.
-• Geen gedachtestreepjes of koppelstreepjes tussen zinsdelen.
-• Wissel korte en langere zinnen natuurlijk af, schrijf zoals een vakman praat: concreet, nuchter, met een persoonlijke blik.
+LINKEDIN: 120 tot 220 woorden, professioneel en menselijk. De eerste twee regels blijven samen onder 210 tekens en beginnen direct met de kern. Vertel één samenhangend verhaal of leg één inzicht uit in korte alinea's. Alleen een lijst gebruiken als de inhoud daar echt om vraagt.
+Maak het relevant voor bedrijven, scholen, gemeenten of andere professionals zonder iedere doelgroep te noemen. Koppel handwerk uit Boekel of productdetails alleen als ze iets toevoegen. Sluit met een concrete ervaringsvraag en gebruik hooguit 3 nichehashtags en 3 functionele emoji's.
+Geen markdown, externe link, clickbait, engagement farming, harde verkoop, verzonnen cijfers of anekdotes, marketingclichés of retorische drieslagen. Schrijf wilde of solitaire bijen in plaats van generiek bijen.
 `;
 
       const blogPlaybook = `
@@ -832,10 +783,14 @@ ${brandBlock}
 
 Toon: ${toneLabel}
 Platform: ${channelHint}
-${topic ? `Onderwerp: ${topic}` : ""}
-${keywords ? `Kernwoorden: ${keywords}` : ""}
+${topic ? `VERPLICHT HOOFDONDERWERP: ${topic}` : "Kies één concreet onderwerp uit de campagnecontext of het seizoenskader."}
+${keywords ? `Kernwoorden als richting, niet om allemaal letterlijk in de tekst te proppen: ${keywords}` : ""}
+${search.source ? `Aangeleverde nieuwsbron of achtergrond: ${search.source}. Noem de bron bij een nieuwspost en voeg er geen details aan toe.` : ""}
+${editorialContext ? `CAMPAGNECONTEXT VOOR DEZE PUBLICATIEDATUM EN DIT KANAAL:\n${editorialContext}` : ""}
+${seasonalGuidance(saveDate)}
+${HAPPYBEEZ_EDITORIAL_RULES}
 
-MERKSTIJL: rustig, deskundig, natuurvriendelijk. Gebruik termen: solitaire/wilde bijen, nestelgelegenheid, biodiversiteit, onbehandeld beukenhout/Douglas, diepe gladde nestgangen, handgemaakt in Boekel.
+MERKSTIJL: rustig, deskundig en natuurvriendelijk. Gebruik vaktermen en productdetails alleen als ze bij het hoofdonderwerp passen.
 
 HARDE MERKFEITEN (nooit tegen ingaan):
 • Happybeez verkoopt uitsluitend handgemaakte bijenhotels voor WILDE / SOLITAIRE bijen. Er wordt GEEN honing geproduceerd, geoogst of verkocht.
@@ -843,13 +798,10 @@ HARDE MERKFEITEN (nooit tegen ingaan):
 • VERBODEN woorden en beelden: honing, honing oogsten, imker, bijenkorf, honingraat, bijenvolk, honingbij als eigen product, bijenpak, smaak/oogst van honing.
 • VERMIJD verder: absolute claims, generiek "bijen" (schrijf "wilde bijen"), suggestie dat een hotel voedsel biedt, garanties.
 
-TITEL-CONSISTENTIE (belangrijk):
-• De titel moet exact de lading van de posttekst dekken. Als het onderwerp niet klopt met de inhoud (bijvoorbeeld een titel over honing bij een tekst over nestgangen), NEGEER de foute titel en formuleer zelf een kloppende titel.
-• Goede titelvorm: concreet + waarom het uitmaakt, bv. "Waarom gladde nestgangen belangrijk zijn voor wilde bijen" of "Zo maken we een veilig bijenhotel".
-
-HOOK-EIS (belangrijk):
-• De eerste regel noemt een concreet gevolg, risico of verrassend feit — geen algemene inleiding en geen vraag zonder inzet.
-• Voorbeeld van het gewenste niveau: "Een splinterige nestgang kan de vleugels van een wilde bij beschadigen."
+TITEL EN HOOK:
+• De interne titel benoemt exact het hoofdonderwerp van de posttekst. Gebruik geen verkooptitel bij een seizoens- of kennisbericht.
+• De eerste regel is een concrete observatie, een verrassend inzicht of een misvatting uit dit onderwerp. Gebruik geen voorbeeldzin uit deze prompt en geen algemene aanloop.
+• Als het aangeleverde onderwerp onduidelijk of te breed is, maak er één specifieke, inhoudelijk logische invalshoek van zonder het onderwerp te veranderen.
 
 SCHRIJFSTIJL (streng): gebruik GEEN gedachtestreepjes of koppelstreepjes tussen zinsdelen (dus geen "—", "–" of " - "). Dat leest als AI-tekst. Splits de zin op, of gebruik een komma, dubbele punt of punt.
 
