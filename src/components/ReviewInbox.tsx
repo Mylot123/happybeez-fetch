@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { ReviewPhotoPicker } from "@/components/ReviewPhotoPicker";
 import { amsterdamDate } from "@/lib/campaign-planning";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -11,7 +12,6 @@ import {
   approveAndSchedule,
   discardPost,
   generateWeekProposals,
-  listPhotoOptions,
   markPublishedManually,
   setPostPhoto,
 } from "@/lib/autopilot.functions";
@@ -38,10 +38,9 @@ export function ReviewInbox() {
   const gen = useServerFn(generateWeekProposals);
   const approve = useServerFn(approveAndSchedule);
   const setPhoto = useServerFn(setPostPhoto);
-  const listOptions = useServerFn(listPhotoOptions);
   const discard = useServerFn(discardPost);
   const markPublished = useServerFn(markPublishedManually);
-  const [options, setOptions] = useState<Record<string, Array<{ id: string; title: string; url: string | null }>>>({});
+  const [openPhotoPickers, setOpenPhotoPickers] = useState<Record<string, boolean>>({});
   const reject = useServerFn(rejectPost);
   const [busy, setBusy] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -101,16 +100,6 @@ export function ReviewInbox() {
   const today = amsterdamDate();
   const refresh = () =>
     Promise.all([qc.invalidateQueries({ queryKey: key }), qc.invalidateQueries({ queryKey: schedKey })]);
-
-  async function loadOptions(id: string) {
-    if (options[id]) return;
-    try {
-      const list = await listOptions({ data: { id } });
-      setOptions((o) => ({ ...o, [id]: list }));
-    } catch {
-      setOptions((o) => ({ ...o, [id]: [] }));
-    }
-  }
 
   async function run(id: string, fn: () => Promise<unknown>, ok: string) {
     setBusy(id);
@@ -213,29 +202,10 @@ export function ReviewInbox() {
                 </button>
               </div>
               <div className="px-4 pb-3">
-                {options[it.id] ? (
-                  (options[it.id]?.length ?? 0) ? (
-                    <div className="grid grid-cols-6 gap-1.5">
-                      {options[it.id]?.map((o) => (
-                        <button
-                          key={o.id}
-                          title={o.title}
-                          disabled={busy === it.id}
-                          onClick={() => run(it.id, () => setPhoto({ data: { id: it.id, photoId: o.id } }), "Foto gewisseld.")}
-                          className="aspect-square rounded-md overflow-hidden border border-line hover:ring-2 hover:ring-signal"
-                        >
-                          {o.url && <img src={o.url} alt={o.title} loading="lazy" className="w-full h-full object-cover" />}
-                        </button>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-[12px] text-[#9C9C94]">Geen andere passende foto's gevonden.</p>
-                  )
-                ) : (
-                  <button onClick={() => loadOptions(it.id)} className="text-[12.5px] font-semibold text-signal-deep">
-                    Kies een andere foto (6 voorstellen)
-                  </button>
-                )}
+                <Button variant="ghost" size="sm" aria-expanded={!!openPhotoPickers[it.id]} onClick={() => setOpenPhotoPickers((value) => ({ ...value, [it.id]: !value[it.id] }))} className="text-signal-deep mb-2">
+                  {openPhotoPickers[it.id] ? "Fotokeuze sluiten" : "Kies een andere foto (6 voorstellen)"}
+                </Button>
+                {openPhotoPickers[it.id] && <ReviewPhotoPicker postId={it.id} disabled={busy === it.id} onSelect={(photoId) => run(it.id, () => setPhoto({ data: { id: it.id, photoId } }), "Foto gewisseld.")} />}
               </div>
               <div className="p-3 border-t border-line grid grid-cols-2 gap-2">
                 <button
@@ -302,7 +272,7 @@ export function ReviewInbox() {
         </div>
       )}
       <Dialog open={!!editing} onOpenChange={(o) => { if (!o && !saving) setEditing(null); }}>
-        <DialogContent className="max-w-xl font-sans">
+        <DialogContent className="max-w-xl font-sans max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-heading text-ink">Bericht aanpassen</DialogTitle>
           </DialogHeader>
@@ -319,6 +289,10 @@ export function ReviewInbox() {
               Datum
               <input type="date" min={today} value={draftDate} onChange={(e) => setDraftDate(e.target.value)} className="border border-line rounded-lg p-2 text-[13.5px] font-normal w-fit" />
             </label>
+            {editing && <div className="border-t border-line pt-3">
+              <h3 className="text-sm font-semibold text-ink mb-2">Andere foto</h3>
+              <ReviewPhotoPicker key={editing} postId={editing} disabled={busy === editing} onSelect={(photoId) => run(editing, () => setPhoto({ data: { id: editing, photoId } }), "Foto gewisseld.")} />
+            </div>}
           </div>
           <DialogFooter className="gap-2">
             <Button variant="outline" disabled={saving} onClick={() => setEditing(null)}>Annuleren</Button>

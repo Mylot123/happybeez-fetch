@@ -14,3 +14,4 @@ Public Bijenkenner chat and voice both use the same ElevenLabs agent client-side
 - Backlinks use authenticated DataForSEO server functions with strict task-status checking and a ten-minute query cache; this prevents misleading empty results and repeat paid requests.
 - Keep rolling month windows and publication-date campaign selection in the browser-safe campaign-planning module, shared with authenticated week generation; this prevents year-boundary and theme mismatches.
 - Week generation uses the AI Gateway SDK with the existing model and drains the response stream before validating and saving; this avoids incomplete proposals and unnecessary calls for filled slots.
+- Review photo selection shares one picker in cards and editing dialogs; authenticated search filters metadata within the post organization and returns at most six signed images, avoiding full-library downloads and AI analysis.

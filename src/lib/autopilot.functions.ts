@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { amsterdamDate, weekSlots, campaignContext, canReplaceWeekProposal } from "./campaign-planning";
+import { photoSearchWords, photoSearchFilter } from "./photo-search";
 
 type SB = SupabaseClient<Database>;
 
@@ -278,17 +279,29 @@ export const approveAndSchedule = createServerFn({ method: "POST" })
 
 export const listPhotoOptions = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .inputValidator((d) => z.object({ id: z.string().uuid(), query: z.string().trim().max(200).default("") }).parse(d))
   .handler(async ({ data, context }) => {
     const supabase = context.supabase as SB;
-    const { data: post } = await supabase
+    const { data: post, error: postError } = await supabase
       .from("content_calendar_items")
-      .select("title,notes,image_storage_path,image_url")
+      .select("org_id,title,notes,image_storage_path,image_url")
       .eq("id", data.id)
       .single();
-    if (!post) throw new Error("Post niet gevonden.");
+    if (postError || !post) throw new Error("Post niet gevonden.");
     const current = post.image_storage_path ?? post.image_url ?? "";
-    const photos = (await findPhotos(supabase, [post.notes ?? "", post.title], [current])).slice(0, 6);
+    const words = photoSearchWords(data.query || `${post.notes ?? ""} ${post.title}`);
+    if (data.query && !words.length) return [];
+    const { data: folders, error: folderError } = await supabase.from("library_folders")
+      .select("id").eq("org_id", post.org_id)
+      .or(words.length ? words.map((word) => `name.ilike.*${word}*`).join(",") : "id.is.null").limit(100);
+    if (folderError) throw new Error("De fotomappen konden niet worden doorzocht.");
+    let query = supabase.from("library_photos").select("id,title,storage_path,image_url")
+      .eq("org_id", post.org_id).order("created_at", { ascending: false }).limit(7);
+    const filter = photoSearchFilter(words, (folders ?? []).map((folder) => folder.id));
+    if (filter) query = query.or(filter);
+    const { data: matches, error: searchError } = await query;
+    if (searchError) throw new Error("Het zoeken naar foto's is mislukt. Probeer opnieuw.");
+    const photos = (matches ?? []).filter((photo) => (photo.storage_path ?? photo.image_url) !== current).slice(0, 6);
     return Promise.all(
       photos.map(async (p) => ({ id: p.id, title: p.title, url: (await photoFields(supabase, p)).image_url })),
     );

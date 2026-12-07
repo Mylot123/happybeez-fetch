@@ -4,3 +4,4 @@
 - [x] Campagneplanner: rollend overzicht van zes maanden met jaartallen en bladeren.
 - [x] Weekvoorstellen: maandthema, weekblokken en actieve losse campagnes per publicatiedatum meenemen.
 - [x] Campagneplanning: regels testen en ingelogde werking controleren, inclusief vernieuwen en tekst opslaan.
+- [ ] Fotokeuze: zoeken op vrije tekst op de reviewkaart en in het bewerkvenster, met controle van zoeken en opslaan.
