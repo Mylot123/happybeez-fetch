@@ -42,6 +42,7 @@ import { generateText } from "@/lib/ai.functions";
 import { generatePostImage, uploadUserPhoto } from "@/lib/image.functions";
 import { prepareCleanImage, prepareCleanBase64 } from "@/lib/watermark";
 import { generateContentIdeas } from "@/lib/ideas.functions";
+import { happybeezVoicePrompt } from "@/lib/happybeez-voice";
 import { signOne } from "@/lib/signed-images";
 import { downloadImage } from "@/lib/download";
 
@@ -189,8 +190,12 @@ export const Route = createFileRoute("/content-studio")({
       { title: "Content Studio — Happybeez" },
       {
         name: "description",
-        content: "AI-ondersteund content schrijven voor al je kanalen.",
+        content: "Maak socialposts in de herkenbare merkstem van Happybeez.",
       },
+      { property: "og:title", content: "Content Studio — Happybeez" },
+      { property: "og:description", content: "Maak socialposts in de herkenbare merkstem van Happybeez." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: ContentStudioPage,
@@ -704,7 +709,7 @@ INSTAGRAM VIRAL-PLAYBOOK (verplicht volgen voor Instagram):
 • LENGTE: MAX 150 woorden (100–140). B1, "je/jij".
 • GEEN MARKDOWN. Bullets = emoji vooraan.
 • EMOJI: 1–4 functioneel.
-• CTA: save/share/DM/profielbezoek.
+• CTA: één concrete inhoudelijke vraag. Bij een praktische checklist mag de CTA opslaan of delen zijn.
 • HASHTAGS: 3–5 onderaan, mix branded + niche.
 • Vermijd absolute claims, generieke "bijen" (gebruik "wilde bijen").
 
@@ -859,7 +864,7 @@ POST:
 ${carouselMode ? `CAROUSEL:
 <verplicht 6 tot 10 slides, elk op een eigen regel als "1) Slide-tekst". ${CAROUSEL_RULES}>` : (channel === "instagram" || channel === "facebook" ? `CAROUSEL:
 <alleen als het onderwerp technisch of stapsgewijs is: 6 tot 10 slides, elk op een eigen regel als "1) Slide-tekst". ${CAROUSEL_RULES} Anders schrijf je precies: geen>` : "")}`;
-      const { text } = await generate({ data: { prompt } });
+      const { text } = await generate({ data: { prompt, system: happybeezVoicePrompt() } });
       const titleMatch = text.match(/^\s*TITEL:\s*(.+)$/m);
       const postMatch = text.match(/POST:\s*\n?([\s\S]*?)(?:\n\s*CAROUSEL:|$)/);
       const carouselMatch = text.match(/CAROUSEL:\s*\n?([\s\S]*)$/);

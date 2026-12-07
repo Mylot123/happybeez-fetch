@@ -5,3 +5,4 @@
 - [x] Weekvoorstellen: maandthema, weekblokken en actieve losse campagnes per publicatiedatum meenemen.
 - [x] Campagneplanning: regels testen en ingelogde werking controleren, inclusief vernieuwen en tekst opslaan.
 - [x] Fotokeuze: zoeken op vrije tekst op de reviewkaart en in het bewerkvenster, met controle van zoeken en opslaan.
+- [x] Jozefs @happybeez_nl-stijl centraal toepassen op weekvoorstellen, Content Studio en het merkprofiel en controleren.

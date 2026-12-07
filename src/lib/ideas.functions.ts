@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { happybeezVoicePrompt } from "./happybeez-voice";
 
 const schema = z.object({
   org_id: z.string().uuid(),
@@ -77,7 +78,8 @@ export const generateContentIdeas = createServerFn({ method: "POST" })
       "De titel moet exact de lading van de hook dekken; de hook noemt een concreet gevolg, risico of verrassend feit (bijv. 'Een splinterige nestgang kan vleugels van een wilde bij beschadigen'), geen algemene inleiding. " +
       "Gebruik nooit gedachtestreepjes of koppelstreepjes tussen zinsdelen (geen '—', '–' of ' - '); dat leest als AI-tekst. " +
       "Antwoord uitsluitend in geldig JSON, in het Nederlands, structuur: " +
-      `{"ideas":[{"title": string (max 80 tekens, concreet onderwerp), "hook": string (max 120 tekens, eerste regel/scrollstopper), "angle": string (1 zin waarom dit werkt voor dit kanaal en type)}]}.`;
+      `{"ideas":[{"title": string (max 80 tekens, concreet onderwerp), "hook": string (max 120 tekens, eerste regel/scrollstopper), "angle": string (1 zin waarom dit werkt voor dit kanaal en type)}]}. ` +
+      happybeezVoicePrompt({ includeExamples: false });
 
     const prompt = [
       brandLine,

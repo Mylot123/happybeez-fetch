@@ -5,6 +5,7 @@ import type { Database } from "@/integrations/supabase/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { amsterdamDate, weekSlots, campaignContext, canReplaceWeekProposal } from "./campaign-planning";
 import { photoSearchWords, photoSearchFilter } from "./photo-search";
+import { happybeezVoicePrompt } from "./happybeez-voice";
 
 type SB = SupabaseClient<Database>;
 
@@ -22,10 +23,12 @@ Regels:
 - Verzin geen prijzen, voorraad, levertijden, cijfers of feiten.
 - Gebruik nooit gedachtestreepjes of koppelstreepjes tussen zinsdelen (geen —, – of " - ").
 - Sterke hook in de eerste regel, menselijke concrete toon, geen AI-clichés.
-- Instagram: 80 tot 160 woorden, 3 tot 5 hashtags onderaan, 1 CTA (opslaan/delen).
+- Instagram: 80 tot 160 woorden, 3 tot 5 hashtags onderaan, 1 concrete inhoudelijke vraag. Bij een praktische checklist mag de CTA opslaan of delen zijn.
 - Facebook: kort (40 tot 90 woorden), deelbaar, hooguit 2 hashtags, geen engagement-bait.
 - LinkedIn: 120 tot 220 woorden, eerste twee regels samen onder 210 tekens, vakmanschap en ondernemerschap, hooguit 3 hashtags.
-Alles in het Nederlands.`;
+Alles in het Nederlands.
+
+${happybeezVoicePrompt()}`;
 
 const schema = {
   type: "object",

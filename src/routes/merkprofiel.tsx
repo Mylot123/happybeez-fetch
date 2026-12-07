@@ -29,6 +29,7 @@ import {
 
 
 import { brandName, cn } from "@/lib/utils";
+import { HAPPYBEEZ_SOCIAL_SOURCE, HAPPYBEEZ_VOICE_TRAITS } from "@/lib/happybeez-voice";
 
 type WebsiteAnalysis = {
   summary: string;
@@ -45,8 +46,12 @@ type WebsiteAnalysis = {
 export const Route = createFileRoute("/merkprofiel")({
   head: () => ({
     meta: [
-      { title: "Merkprofiel — SocialMotor" },
-      { name: "description", content: "Definieer het merk: branche, doelgroep, tone-of-voice, contentpijlers en huisstijl." },
+      { title: "Merkprofiel — Happybeez" },
+      { name: "description", content: "Beheer de merkstem, doelgroep, contentpijlers en huisstijl van Happybeez." },
+      { property: "og:title", content: "Merkprofiel — Happybeez" },
+      { property: "og:description", content: "Beheer de merkstem, doelgroep, contentpijlers en huisstijl van Happybeez." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: () => (
@@ -307,15 +312,38 @@ function MerkprofielPage() {
             )}
 
             {step === 2 && (
-              <div>
-                <Label htmlFor="tone">Tone-of-voice</Label>
-                <Textarea
-                  id="tone"
-                  rows={4}
-                  value={form.tone}
-                  onChange={(e) => setField("tone", e.target.value)}
-                  placeholder="Bv. Warm, deskundig, natuurgericht, met licht Brabantse ondertoon."
-                />
+              <div className="space-y-5">
+                <div>
+                  <Label htmlFor="tone">Tone-of-voice</Label>
+                  <Textarea
+                    id="tone"
+                    rows={6}
+                    value={form.tone}
+                    onChange={(e) => setField("tone", e.target.value)}
+                    placeholder="Bv. Warm, deskundig, natuurgericht, met licht Brabantse ondertoon."
+                  />
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Deze tekst kun je aanpassen. De uitgewerkte stijlregels en voorbeelden blijven voor alle AI-berichten actief.
+                  </p>
+                </div>
+
+                <div className="rounded-lg border border-wine/20 bg-wine/5 p-4">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="h-4 w-4 text-wine" />
+                    <h2 className="text-sm font-semibold text-ink">Schrijfstijl van {HAPPYBEEZ_SOCIAL_SOURCE}</h2>
+                  </div>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    Weekvoorstellen, losse berichten en contentideeën gebruiken deze vaste Jozef-stem.
+                  </p>
+                  <ul className="mt-3 grid gap-2 text-sm text-ink sm:grid-cols-2">
+                    {HAPPYBEEZ_VOICE_TRAITS.map((trait) => (
+                      <li key={trait} className="flex gap-2">
+                        <span className="text-wine" aria-hidden="true">✓</span>
+                        <span>{trait}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
             )}
 
