@@ -1,18 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { test } from "node:test";
+import assert from "node:assert/strict";
 import { photoSearchFilter, photoSearchWords } from "./photo-search";
 
-describe("photo search", () => {
-  it("supports bee names, nests and short species names", () => {
-    expect(photoSearchWords("Metselbij nest Osmia BI")).toEqual(["metselbij", "nest", "osmia", "bi"]);
+  test("supports bee names, nests and short species names", () => {
+    assert.deepEqual(photoSearchWords("Metselbij nest Osmia BI"), ["metselbij", "nest", "osmia", "bi"]);
   });
-  it("treats punctuation as text instead of query operators", () => {
-    expect(photoSearchWords('nest*,title.eq.(test)')).toEqual(["nest", "title", "eq", "test"]);
+  test("treats punctuation as text instead of query operators", () => {
+    assert.deepEqual(photoSearchWords('nest*,title.eq.(test)'), ["nest", "title", "eq", "test"]);
   });
-  it("searches filenames, tags and folders", () => {
+  test("searches filenames, tags and folders", () => {
     const filter = photoSearchFilter(["nest"], ["123e4567-e89b-12d3-a456-426614174000"]);
-    expect(filter).toContain("title.ilike.*nest*");
-    expect(filter).toContain("storage_path.ilike.*nest*");
-    expect(filter).toContain("tags.ov.{nest}");
-    expect(filter).toContain("folder_id.in.(123e4567-e89b-12d3-a456-426614174000)");
+    assert.ok(filter.includes("title.ilike.*nest*"));
+    assert.ok(filter.includes("storage_path.ilike.*nest*"));
+    assert.ok(filter.includes("tags.ov.{nest}"));
+    assert.ok(filter.includes("folder_id.in.(123e4567-e89b-12d3-a456-426614174000)"));
   });
-});
