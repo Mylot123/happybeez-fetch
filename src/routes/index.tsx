@@ -65,10 +65,13 @@ const cards: Card[] = [
 
 function Dashboard() {
   const { user } = useAuth();
-  const name =
+  const raw =
+    (user?.user_metadata?.full_name as string | undefined) ??
     (user?.user_metadata?.display_name as string | undefined) ??
     user?.email?.split("@")[0] ??
-    "daar";
+    "";
+  const first = raw.split(/[\s.@_]/)[0] ?? "";
+  const name = first && !/\d|mylot/i.test(first) ? first.charAt(0).toUpperCase() + first.slice(1) : "daar";
 
   return (
     <div className="px-6 sm:px-12 py-10 max-w-[1180px] mx-auto">
@@ -81,7 +84,7 @@ function Dashboard() {
           <div className="flex items-center gap-3.5">
             <span className="w-1 h-8 bg-signal rounded-[3px]" />
             <h1 className="font-heading text-[32px] font-extrabold tracking-[-0.02em] text-ink">
-              Dashboard, {name}
+              Welkom, {name}
             </h1>
           </div>
         </div>
@@ -91,7 +94,7 @@ function Dashboard() {
             <span className="relative w-1.5 h-1.5 rounded-full bg-[#3DDC84]">
               <span className="absolute -inset-1 rounded-full border border-[#3DDC84]/60 animate-ping" />
             </span>
-            <b className="text-ink font-bold">de Bijenspecialist</b> actief
+            <b className="text-ink font-bold">de Bijenkenner</b> actief
           </span>
         </div>
       </div>

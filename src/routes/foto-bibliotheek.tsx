@@ -71,10 +71,7 @@ function Kennisbank() {
         .from("library_book_sections")
         .select("*")
         .order("section_number", { ascending: true }),
-      supabase
-        .from("library_photos")
-        .select("*")
-        .order("created_at", { ascending: true }),
+      loadAllPhotos(),
       supabase.from("library_folders").select("*").order("name", { ascending: true }),
     ]);
     setLoading(false);
@@ -90,24 +87,22 @@ function Kennisbank() {
     setSections((s.data ?? []) as Section[]);
     setPhotos(photoRows);
 
-    const paths = photoRows
-      .map((row) => row.storage_path)
-      .filter((path): path is string => Boolean(path));
-    if (paths.length > 0) {
-      const { data: signed, error: signErr } = await supabase.storage
-        .from("library-photos")
-        .createSignedUrls(paths, 60 * 60 * 8);
-      if (signErr) {
-        toast.error(`Foto-URL's konden niet worden opgehaald: ${signErr.message}`);
-      } else if (signed) {
-        const map: Record<string, string> = {};
-        signed.forEach((entry, i) => {
-          const path = paths[i];
-          if (path && entry.signedUrl) map[path] = entry.signedUrl;
-        });
-        setSignedUrls(map);
-      }
+  }
+
+  // Haal alle foto's op in blokken van 1000 (de database levert per keer maximaal 1000 rijen).
+  async function loadAllPhotos(): Promise<{ data: Photo[]; error: { message: string } | null }> {
+    const all: Photo[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supabase
+        .from("library_photos")
+        .select("*")
+        .order("created_at", { ascending: true })
+        .range(from, from + 999);
+      if (error) return { data: all, error };
+      all.push(...((data ?? []) as Photo[]));
+      if (!data || data.length < 1000) break;
     }
+    return { data: all, error: null };
   }
 
   const filteredPhotos = useMemo(() => {
@@ -126,6 +121,31 @@ function Kennisbank() {
       );
     });
   }, [photos, query, activeFolder, group, channel]);
+
+  const [visible, setVisible] = useState(60);
+  useEffect(() => setVisible(60), [query, activeFolder, group, channel]);
+  const shownPhotos = useMemo(() => filteredPhotos.slice(0, visible), [filteredPhotos, visible]);
+
+  useEffect(() => {
+    const paths = shownPhotos
+      .map((r) => r.storage_path)
+      .filter((path): path is string => Boolean(path) && !signedUrls[path as string]);
+    if (!paths.length) return;
+    void supabase.storage
+      .from("library-photos")
+      .createSignedUrls(paths, 60 * 60 * 8)
+      .then(({ data: signed }) => {
+        if (!signed) return;
+        setSignedUrls((prev) => {
+          const next = { ...prev };
+          signed.forEach((entry, i) => {
+            const path = paths[i];
+            if (path && entry.signedUrl) next[path] = entry.signedUrl;
+          });
+          return next;
+        });
+      });
+  }, [shownPhotos, signedUrls]);
 
   const groupCounts = useMemo(() => {
     const m = new Map<string, number>();
@@ -330,7 +350,7 @@ function Kennisbank() {
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
-              {filteredPhotos.map((photo) => (
+              {shownPhotos.map((photo) => (
                 <PhotoCard
                   key={photo.id}
                   photo={photo}
@@ -343,6 +363,16 @@ function Kennisbank() {
                   }
                 />
               ))}
+            </div>
+          )}
+          {!loading && filteredPhotos.length > visible && (
+            <div className="mt-5 text-center">
+              <button
+                onClick={() => setVisible((v) => v + 60)}
+                className="rounded-full bg-signal text-white px-5 py-2.5 text-sm font-bold"
+              >
+                Meer foto's tonen ({filteredPhotos.length - visible} over)
+              </button>
             </div>
           )}
         </TabsContent>

@@ -12,16 +12,11 @@ import {
   LogOut,
   Images,
   Mic,
-  FileDown,
-  Palette,
-  Sparkles,
-  KanbanSquare,
   BarChart3,
+  Settings,
   Megaphone,
   type LucideIcon,
 } from "lucide-react";
-import pdfAsset from "@/assets/HappyBeez-Social-Studio.pdf.asset.json";
-import pptxAsset from "@/assets/HappyBeez-Social-Studio.pptx.asset.json";
 import { cn } from "@/lib/utils";
 import { signOut } from "@/lib/auth";
 import { OrgSwitcher } from "@/components/OrgSwitcher";
@@ -30,40 +25,29 @@ import { useBrandStyle } from "@/hooks/use-brand-style";
 type NavItem = { path: string; label: string; icon: LucideIcon; ai?: boolean };
 type NavGroup = { label: string; items: NavItem[] };
 
+// Rustig menu: 7 hoofdonderdelen. Overige pagina's blijven bereikbaar vanuit deze schermen.
 const navGroups: NavGroup[] = [
   {
-    label: "Overzicht",
-    items: [{ path: "/", label: "Dashboard", icon: LayoutDashboard }],
-  },
-  {
-    label: "Strategie",
+    label: "Menu",
     items: [
-      { path: "/merkprofiel", label: "Merkprofiel", icon: Palette },
-      { path: "/campagnes", label: "Campagnes", icon: Sparkles },
-    ],
-  },
-  {
-    label: "Content",
-    items: [
-      { path: "/content-studio", label: "Content Studio", icon: Wand2 },
-      // Tijdelijk verborgen voor deze klant (route blijft bestaan op /planning)
-      // { path: "/planning", label: "Planning & Approvals", icon: KanbanSquare },
-
+      { path: "/", label: "Deze week", icon: LayoutDashboard },
+      { path: "/content-studio", label: "Maken", icon: Wand2 },
       { path: "/kalender", label: "Kalender", icon: CalendarDays },
-      { path: "/foto-bibliotheek", label: "Foto's & Kennis", icon: Images },
-      { path: "/boek", label: "Boekbibliotheek", icon: BookOpen },
-      { path: "/nieuws", label: "Nieuws", icon: Newspaper },
+      { path: "/foto-bibliotheek", label: "Beeldbank", icon: Images },
+      { path: "/merkprofiel", label: "Kennis", icon: BookOpen },
+      { path: "/seo", label: "Inzicht", icon: Search },
+      { path: "/campagnes", label: "Instellingen", icon: Settings },
     ],
   },
   {
-    label: "Groei",
+    label: "Meer",
     items: [
-      { path: "/analytics", label: "Analytics", icon: BarChart3 },
-      { path: "/seo", label: "SEO & Ranking", icon: Search },
-      { path: "/google-ads", label: "Google Ads Studio", icon: Megaphone },
-      { path: "/social-profielen", label: "Social Profielen", icon: Users },
-      { path: "/agent", label: "De Bijenspecialist (AI)", icon: Mic, ai: true },
-      { path: "/bijenspecialist-analyse", label: "Vragen-analyse", icon: BarChart3 },
+      { path: "/boek", label: "Boekcitaten", icon: BookOpen },
+      { path: "/nieuws", label: "Nieuws", icon: Newspaper },
+      { path: "/bijenspecialist-analyse", label: "Vragen aan de Bijenkenner", icon: BarChart3 },
+      { path: "/social-profielen", label: "Social profielen", icon: Users },
+      { path: "/google-ads", label: "Google Ads", icon: Megaphone },
+      { path: "/agent", label: "Bijenkenner (AI)", icon: Mic, ai: true },
     ],
   },
 ];
@@ -104,10 +88,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
       >
         <div className="flex items-center gap-2 px-2 pb-5">
-          <Sparkles className="w-4 h-4 text-signal" />
-          <span className="font-extrabold text-[14.5px] tracking-[0.06em] text-white">
-            SOCIALMOTOR
-          </span>
+          <span className="font-extrabold text-[16px] text-white">Happybeez</span>
+          <span className="text-[11px] text-white/50">Social Studio</span>
         </div>
 
         <div className="mb-5">
@@ -156,23 +138,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
 
         <div className="border-t border-white/10 pt-3.5 mt-2">
-          <p className="px-2.5 pb-2 text-[10px] font-bold tracking-[0.1em] uppercase text-white/40">
-            Klantpresentatie
-          </p>
-          <a
-            href={pdfAsset.url}
-            download="HappyBeez-Social-Studio.pdf"
-            className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[12.5px] text-white/60 hover:bg-white/5 hover:text-white"
-          >
-            <FileDown className="w-3.5 h-3.5" /> PDF downloaden
-          </a>
-          <a
-            href={pptxAsset.url}
-            download="HappyBeez-Social-Studio.pptx"
-            className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[12.5px] text-white/60 hover:bg-white/5 hover:text-white"
-          >
-            <FileDown className="w-3.5 h-3.5" /> PowerPoint (.pptx)
-          </a>
           <button
             onClick={handleSignOut}
             className="w-full mt-1.5 flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[12.5px] text-white/50 hover:bg-white/5 hover:text-white"
@@ -191,7 +156,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           >
             <Menu className="w-5 h-5" />
           </button>
-          <span className="font-extrabold tracking-[0.06em] text-sm">SOCIALMOTOR</span>
+          <span className="font-extrabold text-sm">Happybeez</span>
         </header>
 
         <main className="flex-1 overflow-auto">{children}</main>

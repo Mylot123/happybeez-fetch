@@ -15,6 +15,13 @@
       "when": 1791384867105,
       "tag": "0001_editors_full_access",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796637832892,
+      "tag": "0002_lock_access_to_members",
+      "breakpoints": true
     }
   ]
 }
