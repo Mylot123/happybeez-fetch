@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { amsterdamDate, weekSlots, campaignContext, canReplaceWeekProposal, stripTitlePrefix, CHANNEL_PHOTO_HINTS } from "./campaign-planning";
+import { amsterdamDate, weekSlots, campaignContext, canReplaceWeekProposal, stripTitlePrefix, CHANNEL_PHOTO_HINTS, linkedinPillar } from "./campaign-planning";
 import { photoSearchWords, photoSearchFilter } from "./photo-search";
 import { happybeezVoicePrompt } from "./happybeez-voice";
 import { HAPPYBEEZ_EDITORIAL_RULES, seasonalGuidance } from "./editorial-guidance";
@@ -199,7 +199,7 @@ Elk kanaal heeft een eigen rol en een eigen hoofdonderwerp: de drie posts mogen 
       if (countError) throw new Error(countError.message);
       if (filled?.some((post) => !replaceable(post))) continue;
       const replace = filled?.find(replaceable);
-      const photos = await findPhotos(supabase, [...p.photo_keywords, ...(slot.campaigns.length ? CHANNEL_PHOTO_HINTS.linkedin : CHANNEL_PHOTO_HINTS[p.channel]), p.title], used);
+      const photos = await findPhotos(supabase, [...p.photo_keywords, ...(slot.campaigns.length ? CHANNEL_PHOTO_HINTS.linkedin : p.channel === "linkedin" ? [...linkedinPillar(slot.date).photos] : CHANNEL_PHOTO_HINTS[p.channel]), p.title], used);
       const pick = photos[0];
       if (pick) used.push(pick.storage_path ?? pick.image_url);
       const fields = {

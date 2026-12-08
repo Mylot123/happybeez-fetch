@@ -35,7 +35,7 @@ export function weekSlots(today: string) {
 }
 
 export const CHANNEL_ROLES: Record<WeekChannel, string> = {
-  linkedin: "De maker en ondernemer. Ambacht in Boekel, het levenswerk van Pieter van Breugel, handwerk tegenover catalogusproducten, duurzame relatiegeschenken en biodiversiteit op bedrijfsterreinen.",
+  linkedin: "De ondernemer en strateeg die het levenswerk van Pieter van Breugel voortzet. Schrijft voor beslissers, duurzaamheidsmanagers, hoveniers, architecten en gemeenten. Volgt de LinkedIn-pijler van deze week; werkplaats en handwerk zijn alleen onderwerp in de ambachtpijler.",
   instagram: "Natuur en verwondering. De biologie van solitaire bijen in dit seizoen, wat je ziet of wat er verborgen gebeurt. Geen werkplaats, zagen, boren of cassettes als onderwerp.",
   facebook: "De praktische tuinier. Een toegankelijke, haalbare tuintip voor particulieren die past bij het seizoen. Geen werkplaats, zagen, boren of cassettes als onderwerp.",
 };
@@ -45,6 +45,21 @@ export const CHANNEL_PHOTO_HINTS: Record<WeekChannel, string[]> = {
   instagram: ["metselbij", "nestgang", "leemstop", "nest"],
   facebook: ["tuin", "winter", "stengels", "bijenhotel"],
 };
+
+export const LINKEDIN_PILLARS = [
+  { name: "Biodiversiteit op bedrijfsterreinen", focus: "Hoe een bedrijfstuin, daktuin of terrein echt nestel- en voedselplek biedt voor solitaire bijen, en hoe je voorkomt dat vergroening blijft bij een zakje bloemzaad. Solitaire bijen steken vrijwel niet. Geen werkplaats of zagen en boren.", photos: ["tuin", "bloemen", "bijenhotel", "terrein"] },
+  { name: "Tegen de stroom in", focus: "Een rustige, onderbouwde stelling over de markt: waarom veel goedkope bijenhotels niet werken (bamboe, verkeerde diameters, ruwe gangen) en wat dat zegt over schijnduurzaamheid. Niet zuur, geen merken noemen, geen verzonnen percentages.", photos: ["bijenhotel", "nestgang", "metselbij"] },
+  { name: "Nuchtere ondernemerslessen", focus: "Een keuze of les van Jozef als ondernemer: waarom Happybeez geen honing verkoopt, waarom modulair en vervangbaar, wat het vraagt om een familietraditie naar een modern merk te vertalen. Persoonlijk en bescheiden, geen verzonnen anekdotes.", photos: ["bijenhotel", "metselbij", "tuin"] },
+  { name: "Betekenisvol geven", focus: "Relatie- en jubileumgeschenken die jaren meegaan en elk voorjaar leven brengen, tegenover gadgets en anonieme cadeaus. Geen prijzen, kortingen of levertijden.", photos: ["bijenhotel", "cadeau", "metselbij"] },
+  { name: "Ambacht als bewijs", focus: "Het handwerk in Boekel als onderbouwing: houtkeuze, maatvoering, cassettes, zorg voor details die je niet ziet.", photos: ["werkplaats", "ambacht", "beukenhout", "bijenhotel"] },
+] as const;
+
+/** Kiest per kalenderweek een andere LinkedIn-pijler, zodat het netwerk niet elke week hetzelfde verhaal leest. */
+export function linkedinPillar(date: string) {
+  const d = new Date(`${date.slice(0, 10)}T00:00:00Z`);
+  const week = Math.floor((d.getTime() / 86400000 + 3) / 7);
+  return LINKEDIN_PILLARS[week % LINKEDIN_PILLARS.length] ?? LINKEDIN_PILLARS[0];
+}
 
 /** Haalt datums, jaartallen en kanaalnamen vooraan een titel weg, zoals "2026-12-08 | ". */
 export function stripTitlePrefix(title: string): string {
@@ -77,6 +92,7 @@ export function campaignContext(date: string, channel: string, plans: MonthPlan[
   const lines = [
     `Publicatiedatum: ${date}; kanaal: ${channel}.`,
     `Rol van dit kanaal: ${CHANNEL_ROLES[channel as WeekChannel] ?? ""}`,
+    channel === "linkedin" && !active.length && `LinkedIn-pijler deze week: ${linkedinPillar(date).name}. ${linkedinPillar(date).focus} Laat het weekblok of maandthema hier alleen in meeklinken als het past.`,
     plan && `Goedgekeurd maandthema: ${plan.theme}. Doel: ${plan.goal ?? ""}. Toelichting: ${plan.summary ?? ""}.`,
     block && `Weekblok ${week}: ${block.name}. Hook: ${block.hook ?? ""}. Inhoud: ${block.notes ?? ""}.`,
     ...active.map((c) => `COMMERCIËLE ACTIECAMPAGNE VOOR DIT BERICHT: ${c.name}. Inhoud: ${c.description ?? ""}. Looptijd: ${c.start_date} t/m ${c.end_date}.`),

@@ -64,3 +64,10 @@ test("neemt geen weekblok van een ander kanaal over", () => {
   assert.equal(campaignContext("2026-12-09", "instagram", plans, blocks, []).block, undefined);
   assert.equal(campaignContext("2026-12-08", "linkedin", plans, blocks, []).block?.id, "b");
 });
+
+test("LinkedIn wisselt per week van pijler en herhaalt niet direct", async () => {
+  const { linkedinPillar } = await import("./campaign-planning");
+  const names = ["2026-12-01", "2026-12-08", "2026-12-15", "2026-12-22", "2026-12-29"].map((d) => linkedinPillar(d).name);
+  assert.equal(new Set(names).size, 5);
+  assert.equal(linkedinPillar("2026-12-08").name, linkedinPillar("2026-12-10").name);
+});
